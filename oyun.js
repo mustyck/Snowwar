@@ -226,10 +226,13 @@ function sprite(name,x,y,h,flip,tilt,squash,phase,lift){
   ctx.save();ctx.translate(x,y);if(tilt)ctx.rotate(tilt);ctx.scale(flip?-1:1,squash||1);
   if(phase===undefined)ctx.drawImage(im,-w/2,-h,w,h);
   else{
-    const cut=.64,iw=im.width,ih=im.height,bob=-Math.abs(Math.cos(phase))*h*.018;
+    const cut=.64,iw=im.width,ih=im.height,leg=h*(1-cut),bob=-Math.abs(Math.cos(phase))*h*.045;
     for(const side of [0,1]){
-      const up=Math.max(0,Math.sin(phase+side*Math.PI))*h*lift;
-      ctx.drawImage(im,side*iw/2,ih*cut,iw/2,ih*(1-cut),-w/2+side*w/2,-h*(1-cut)-up,w/2,h*(1-cut));
+      const p=phase+side*Math.PI,up=Math.max(0,Math.sin(p))*h*lift;
+      // her bacak kalçadan öne arkaya sallanır ve ileri giderken yerden kalkar
+      ctx.save();ctx.translate(side?w*.16:-w*.16,-leg-up);ctx.rotate(Math.cos(p)*.34);
+      ctx.drawImage(im,side*iw/2,ih*cut,iw/2,ih*(1-cut),side?-w*.16:-w*.34,0,w/2,leg);
+      ctx.restore();
     }
     // gövde bacakların üstüne biner, ek yeri görünmez
     ctx.drawImage(im,0,0,iw,ih*(cut+.05),-w/2,-h+bob,w,h*(cut+.05));
@@ -240,8 +243,8 @@ function prop(name,x,y,w,flip){const im=IMG[name];if(!im||!im.width)return;const
 function person(o,front,back,h,moving){
   const swing=o.atk>0?Math.sin(o.atk/.22*Math.PI):0,dir=o.face>0?-1:1;
   shadow(o.x,o.y,h*.25);
-  const lean=swing?dir*swing*.2:moving?dir*.04+Math.sin(o.walk)*.025:0;
-  sprite(o.back?back:front,o.x+dir*swing*22,o.y,h,o.face<0,lean,moving?1:1+Math.sin(T*2.4+o.x)*.012,moving?o.walk:undefined,.085);
+  const lean=swing?dir*swing*.2:moving?dir*.07+Math.sin(o.walk)*.07:0;
+  sprite(o.back?back:front,o.x+dir*swing*22,o.y,h,o.face<0,lean,moving?1:1+Math.sin(T*2.4+o.x)*.012,moving?o.walk:undefined,.13);
   if(o.atk>0){const k=1-o.atk/.22,s=o.face>0?-1:1;ctx.strokeStyle='rgba(255,255,255,'+(1-k)+')';ctx.lineWidth=12;ctx.lineCap='round';ctx.beginPath();const a=s>0?-1.4+k*2:4.54-k*2;ctx.arc(o.x+s*40,o.y-70,75,a-s*.8,a,s<0);ctx.stroke()}
 }
 function stack(x,y,n){for(let i=0;i<Math.min(n,10);i++)prop('et',x+(i%2?3:-3),y-i*8,38,i%2)}
@@ -310,7 +313,7 @@ function draw(){
   if(has('depot'))list.push({y:DEPOT.y+30,f:()=>{shadow(DEPOT.x,DEPOT.y+30,180);prop('depo',DEPOT.x,DEPOT.y+85,370);badge(DEPOT.x,DEPOT.y-260,'🥩 '+S.store)}});
   for(const d of drops)list.push({y:d.y,f:()=>{const j=d.t<.35?Math.sin(d.t/.35*Math.PI)*40:0;shadow(d.x,d.y,28);prop('et',d.x,d.y+10-j,62)}});
   for(const w of wolves)list.push({y:w.y,f:()=>{const h=w.type==='siyah'?185:150,st=Math.sin(w.walk);shadow(w.x,w.y,h*.32);const go=Math.abs(w.x-(w.px??w.x))+Math.abs(w.y-(w.py??w.y))>.05;w.px=w.x;w.py=w.y;
-    ctx.save();if(w.hit>0)ctx.globalAlpha=.55;sprite('kurt-'+w.type+(w.back?'-arka':'-on'),w.x,w.y,h,w.face<0,go?st*.025:0,go?1:1+Math.sin(T*2+w.max+w.y*.01)*.012,go?w.walk:undefined,.07);ctx.restore();
+    ctx.save();if(w.hit>0)ctx.globalAlpha=.55;sprite('kurt-'+w.type+(w.back?'-arka':'-on'),w.x,w.y,h,w.face<0,go?st*.025:0,go?1:1+Math.sin(T*2+w.max+w.y*.01)*.012,go?w.walk:undefined,.1);ctx.restore();
     if(w.hp<w.max){ctx.fillStyle='#1b2a44';ctx.fillRect(w.x-45,w.y-h-18,90,12);ctx.fillStyle='#e5484d';ctx.fillRect(w.x-43,w.y-h-16,86*w.hp/w.max,8)}}});
   for(const c of customers)list.push({y:c.y,f:()=>person(c,'musteri-'+c.kind+'-on','musteri-'+c.kind+'-arka',165,c.moving)});
   if(hunter)list.push({y:hunter.y,f:()=>{const go=Math.abs(hunter.x-(hunter.px??hunter.x))+Math.abs(hunter.y-(hunter.py??hunter.y))>.05;hunter.px=hunter.x;hunter.py=hunter.y;person(hunter,'avci-mavi-on','avci-mavi-arka',165,go);stack(hunter.x-hunter.face*-45,hunter.y-80,hunter.carry)}});
@@ -374,7 +377,7 @@ function offline(){
   const sec=Math.min(7200,(Date.now()-S.time)/1000);if(!(sec>60))return;
   const earn=Math.floor(sec/20)*MEATPRICE;S.cash+=earn;say(hero.x,hero.y-220,'Sen yokken '+earn+' para birikti');save();
 }
-const NEWSKEY='snowwar.yenilik2';
+const NEWSKEY='snowwar.yenilik3';
 let seen=null;try{seen=localStorage.getItem(NEWSKEY)}catch(e){}
 function showNews(){paused=true;$('menu').classList.remove('on');$('news').classList.add('on')}
 $('newsOk').onclick=()=>{$('news').classList.remove('on');paused=false;try{localStorage.setItem(NEWSKEY,'1')}catch(e){}};
