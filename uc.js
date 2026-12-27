@@ -227,7 +227,7 @@ function draw(){
   gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
   gl.uniformMatrix4fv(LOC.vp,false,vp);gl.uniform3fv(LOC.sky,SKY);gl.uniform2f(LOC.mid,cam.x*U,cam.y*U);
   gl.uniform3f(LOC.ring,FIRE.x*U,FIRE.y*U,reveal<1?(470+reveal*reveal*3000)*U:0);
-  gl.uniform2f(LOC.north,(GATE2.y-40)*U,1-reveal2);
+  gl.uniform2f(LOC.north,northY*U,northY>-300?1:0);
   // zemin
   cube('#dcebf3',W*U/2,-.6,H*U/2,90,1.1,100);
   for(const [x,y,r] of drifts)if(near(x,y))ball('#e3eef5',x*U,-.13,y*U,r*.9,.15,r*.6);
@@ -235,7 +235,7 @@ function draw(){
   for(const p of prints)cube('#b9cfe0',p.x*U,-.03,p.y*U,.22,.04,.3);
   // yol ve alan zemini
   if(S.phase>0){
-    for(const Y of [YARD1].concat(has('hunter')?[YARD2]:[]))for(let i=-6;i<=6;i++){const half=Y.a*(1-Math.abs(i)/6.6);cube('#d3dde6',Y.x*U,-.04,(Y.y+i*Y.b/6.6)*U,half*2*U,.04,Y.b/6.6*U*1.02)}
+    for(const Y of [YARD1].concat(has('cashier')?[YARD2]:[]))for(let i=-6;i<=6;i++){const half=Y.a*(1-Math.abs(i)/6.6);cube('#d3dde6',Y.x*U,-.04,(Y.y+i*Y.b/6.6)*U,half*2*U,.04,Y.b/6.6*U*1.02)}
     cube('#c9d3dc',GATE1.x*U,-.015,(GATE1.y+FIRE.y)/2*U,1.5,.03,(FIRE.y-GATE1.y+200)*U);
   }
   if(S.phase>=2){
@@ -254,14 +254,15 @@ function draw(){
   if(S.phase===0||(S.phase>=1&&!has('stall')&&S.pile))at(FIRE.x-130,FIRE.y+70,0,()=>{for(let i=0;i<Math.min(20,S.pile);i++)meatModel((i%3)*.45-.45,.18+Math.floor(i/6)*.28,Math.floor((i%6)/3)*.4)});
   if(S.phase>0){
     fenceDraw(YARD1,[GATE1,GATE2]);
-    if(!has('hunter'))at(GATE2.x,GATE2.y,0,gate);else fenceDraw(YARD2,[GATE2]);
+    if(!has('cashier'))at(GATE2.x,GATE2.y,0,gate);else fenceDraw(YARD2,[GATE2]);
   }
   for(const [s,key,cash,open] of [[STALL,'stock','cash',has('stall')],[STALL2,'stock2','cash2',has('stall2')]]){
     if(!open)continue;
     at(s.x,s.y,0,()=>{stallModel();for(let i=0;i<Math.min(12,S[key]);i++)meatModel(-1.5+(i%6)*.6,1.38,Math.floor(i/6)*.5-.1)});
     if(S[cash]>0){const c=cashAt(s);at(c.x,c.y,0,()=>{for(let i=0;i<Math.min(12,Math.ceil(S[cash]/20));i++){cube('#3f9e63',(i%2)*.5-.25,.1+Math.floor(i/2)*.17,0,.46,.14,.7);cube('#d9f2df',(i%2)*.5-.25,.18+Math.floor(i/2)*.17,0,.14,.02,.7)}})}
-    if(has('cashier')){const x=s.x+(s===STALL?175:-175),y=s.y+10;at(x,y,0,()=>personModel({x,y,walk:0},'kasiyer',false))}
+    if(has('cashier')){const {x,y}=sellSpot(s);at(x,y,0,()=>personModel({x,y,walk:0},'kasiyer',false))}
   }
+  if(has('stall')&&!has('cashier')){const p=sellSpot(STALL);gl.depthMask(false);at(p.x,p.y,0,()=>cyl(manned(STALL)?'#3fa866':'#e8702a',0,.02,0,1.1,.03));gl.depthMask(true)}
   if(has('depot'))at(DEPOT.x,DEPOT.y,0,depotModel);
   // etler
   for(const d of drops)if(near(d.x,d.y)){const j=d.t<.35?Math.sin(d.t/.35*Math.PI)*.6:0;at(d.x,d.y,d.x,()=>{blob(.3);meatModel(0,.2+j,0)})}
@@ -287,6 +288,7 @@ function draw(){
   if(S.phase===0&&S.pile)badge(FIRE.x-130,FIRE.y+110,0,S.pile+'/20');
   for(const [s,key,cash,open] of [[STALL,'stock','cash',has('stall')],[STALL2,'stock2','cash2',has('stall2')]]){
     if(!open)continue;badge(s.x,s.y,4.3,'🥩 '+S[key]);if(S[cash]>0){const c=cashAt(s);badge(c.x,c.y+50,0,'💰 '+S[cash])}}
+  if(has('stall')&&!has('cashier')&&!manned(STALL)){const p=sellSpot(STALL);badge(p.x,p.y,.3,'Satış için burada dur','#c2571a')}
   if(has('depot'))badge(DEPOT.x,DEPOT.y,4.4,'🥩 '+S.store);
   for(const w of wolves)if(w.hp<w.max&&near(w.x,w.y)){const p=proj(w.x,w.y,w.type==='ayi'?3.2:2.1);ctx.fillStyle='#1b2a44';ctx.fillRect(p.x-23,p.y-4,46,7);ctx.fillStyle='#e5484d';ctx.fillRect(p.x-22,p.y-3,44*w.hp/w.max,5)}
   for(const c of customers)if(c.state!==2&&c.still)badge(c.x,c.y,3,'🥩×'+c.want);

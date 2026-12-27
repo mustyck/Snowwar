@@ -7,10 +7,14 @@ const FIRE={x:900,y:2500};
 const YARD1={x:900,y:1650,a:750,b:420}, YARD2={x:900,y:810,a:750,b:420};
 const GATE1={x:900,y:2070}, GATE2={x:900,y:1230};
 const STALL={x:560,y:1640}, STALL2={x:1240,y:860}, DEPOT={x:560,y:860}, HIRE={x:1200,y:1660};
-const BELT={x:900,y:990}, CASHIER={x:900,y:720}, BEAR={x:900,y:510};
-const PRICE={stall:15,hunter:300,depot:400,stall2:500,belt:600,cashier:700,bear:900}, MEATPRICE=10;
+const BELT={x:900,y:990}, CASHIER={x:1180,y:1670}, BEAR={x:900,y:510};
+const PRICE={stall:15,hunter:300,cashier:400,depot:500,belt:600,stall2:700,bear:900}, MEATPRICE=10;
 
-const KEY='snowwar.kayit';
+const KEY='snowwar.kayit2';
+const TOP=640; // en üst bölüm ikinci tezgâha kadar sisli
+// satışta durulacak yer; tezgâhtar tutulunca orada o durur
+const sellSpot=s=>({x:s.x+(s===STALL?175:-175),y:s.y+10});
+const manned=s=>has('cashier')||dist(hero,sellSpot(s))<130;
 const fresh=()=>({phase:0,pile:0,money:0,carry:0,paid:{stall:0,hunter:0,depot:0,stall2:0,belt:0,cashier:0,bear:0},up:{weapon:1,cap:1,speed:1,belt:1},stock:0,stock2:0,store:0,cash:0,cash2:0,time:Date.now()});
 let S=fresh();
 try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.paid){S=Object.assign(fresh(),d);S.paid=Object.assign(fresh().paid,d.paid);S.up=Object.assign(fresh().up,d.up)}}catch(e){}
@@ -19,14 +23,14 @@ function save(){if(resetting)return;S.time=Date.now();try{localStorage.setItem(K
 
 const has=k=>S.paid[k]>=PRICE[k];
 const hero={x:FIRE.x,y:FIRE.y+170,hp:100,face:1,back:false,walk:0,atk:0,cool:0,hurt:0};
-let wolves=[],drops=[],customers=[],flies=[],texts=[],hunter=null,T=0,reveal=S.phase>0?1:0,reveal2=has('hunter')?1:0,paused=true,tick=0;
+let wolves=[],drops=[],customers=[],flies=[],texts=[],hunter=null,T=0,reveal=S.phase>0?1:0,northY=!has('cashier')?GATE2.y-40:!has('stall2')?TOP:-400,paused=true,tick=0;
 const rand=(a,b)=>a+Math.random()*(b-a), dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const inside=(Y,p)=>Math.abs(p.x-Y.x)/Y.a+Math.abs(p.y-Y.y)/Y.b<1;
 const say=(x,y,t)=>texts.push({x,y,t,life:1.6});
 
 // Çitlerden yalnızca kapılardan geçilir
 function blocked(o,n){
-  for(const [Y,gates] of [[YARD1,[GATE1].concat(has('hunter')?[GATE2]:[])],[YARD2,has('hunter')?[GATE2]:[]]]){
+  for(const [Y,gates] of [[YARD1,[GATE1].concat(has('cashier')?[GATE2]:[])],[YARD2,has('cashier')?[GATE2]:[]]]){
     if(inside(Y,o)!==inside(Y,n)&&!gates.some(g=>dist(g,n)<150))return true;
   }
   return false;
@@ -34,7 +38,8 @@ function blocked(o,n){
 function canStand(p){
   if(p.x<60||p.x>W-60||p.y<120||p.y>H-40)return false;
   if(S.phase===0&&dist(p,FIRE)>430)return false;
-  if(!has('hunter')&&p.y<GATE2.y)return false;
+  if(!has('cashier')&&p.y<GATE2.y)return false;
+  if(!has('stall2')&&p.y<TOP)return false;
   return dist(p,FIRE)>85;
 }
 function move(o,dx,dy){
@@ -137,7 +142,7 @@ function update(dt){
   for(const p of parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=500*dt;p.life-=dt}parts=parts.filter(p=>p.life>0);shake=Math.max(0,shake-dt*40);
   for(const t of texts)t.life-=dt;texts=texts.filter(t=>t.life>0);
   if(S.phase>0)reveal=Math.min(1,reveal+dt/2.5);
-  if(has('hunter'))reveal2=Math.min(1,reveal2+dt/2.5);
+  const edge=!has('cashier')?GATE2.y-40:!has('stall2')?TOP:-400;northY+=(edge-northY)*Math.min(1,dt*1.5);
 }
 
 let act=0,payT=0;
@@ -149,7 +154,7 @@ function pay(key,at,dt){
     if(has('stall')){ses('up');S.stock+=S.pile;S.pile=0;say(at.x,at.y-200,'Tezgâh açıldı!');save()}
   }else{
     const v=Math.min(10,S.money,PRICE[key]-S.paid[key]);if(!v)return;S.money-=v;S.paid[key]+=v;ses('money');
-    if(has(key)){say(at.x,at.y-200,{hunter:'Avcı işe başladı! Yeni alan açıldı',depot:'Depo açıldı!',stall2:'İkinci tezgâh açıldı!',belt:'Bant çalışıyor!',cashier:'Kasiyerler işe başladı!',bear:'Kutup ayıları geldi!'}[key]);ses('up');burst(at.x,at.y-60,'#fbbf24',26);save()}
+    if(has(key)){say(at.x,at.y-200,{hunter:'Avcı işe başladı! Sen tezgâhta dur',cashier:'Tezgâhtar işe başladı! Yeni alan açıldı',depot:'Depo açıldı!',belt:'Bant çalışıyor!',stall2:'İkinci tezgâh açıldı! Sis dağılıyor',bear:'Kutup ayıları geldi!'}[key]);ses('up');burst(at.x,at.y-60,'#fbbf24',26);save()}
   }
 }
 function deliver(dt){
@@ -162,7 +167,7 @@ function deliver(dt){
   if(S.phase===1){if(inside(YARD1,hero)&&hero.y<GATE1.y-60){S.phase=2;save()}return}
   if(!has('stall')){pay('stall',STALL,dt);return}
   for(const [at,key,open] of [[STALL,'stock',true],[STALL2,'stock2',has('stall2')],[DEPOT,'store',has('depot')]]){
-    if(open&&S.carry&&dist(hero,at)<170&&act<=0){act=.07;S.carry--;S[key]++;fly(hero,at);ses('sell')}
+    if(open&&S.carry&&dist(hero,at)<200&&act<=0){act=.07;S.carry--;S[key]++;fly(hero,at);ses('sell')}
   }
   const nx=nextPad();if(nx)pay(nx[0],nx[1],dt);
   for(const [at,key] of [[STALL,'cash'],[STALL2,'cash2']]){
@@ -170,7 +175,7 @@ function deliver(dt){
   }
 }
 // sıradaki satın alınacak şey
-const PADS=[['hunter',HIRE,'Avcı tut'],['depot',DEPOT,'Depo'],['stall2',STALL2,'Tezgâh 2'],['belt',BELT,'Bant'],['cashier',CASHIER,'Kasiyer'],['bear',BEAR,'Ayı avı']];
+const PADS=[['hunter',HIRE,'Avcı tut'],['cashier',CASHIER,'Tezgâhtar'],['depot',DEPOT,'Depo'],['belt',BELT,'Kayan bant'],['stall2',STALL2,'Tezgâh 2'],['bear',BEAR,'Ayı avı']];
 const nextPad=()=>has('stall')?PADS.find(p=>!has(p[0])):null;
 const PATH=[[DEPOT,GATE2,STALL],[DEPOT,STALL2]];
 let belt=[],beltT=0,cashT=0;
@@ -179,7 +184,7 @@ function along(path,t){const L=path.slice(1).map((p,i)=>dist(p,path[i]));let d=t
 const cashAt=s=>({x:s.x+(s===STALL?225:-225),y:s.y+90});
 
 const KINDS=['kadin-mor','kadin-yesil','dede-kahve','dede-yesil'];
-let custT=0,restockT=0;
+let custT=0;
 function workers(dt){
   // müşteriler
   custT-=dt;
@@ -196,14 +201,14 @@ function workers(dt){
     const there=walkTo(c,{x:st.x+(c.n?-30:30)+i*(c.n?-35:35),y:st.y+150+i*75},150,dt);
     if(there&&i===0){
       c.back=true;c.wait+=dt;
-      if(c.wait>.6&&S[key]>0){
+      if(c.wait>.6&&S[key]>0&&manned(st)){
         const q=Math.min(c.want,S[key]);S[key]-=q;S[c.n?'cash2':'cash']+=q*MEATPRICE;fly(st,c);c.state=2;ses('sell');say(st.x,st.y-190,'+'+q*MEATPRICE);
       }
     }
   }
   customers=customers.filter(c=>!c.gone);
-  // depo tezgâhları doldurur: bant varsa sürekli, yoksa yalnız azalınca
-  restockT-=dt;beltT-=dt;
+  // depodaki eti tezgâhlara yalnız bant taşır
+  beltT-=dt;
   if(has('belt')){
     if(beltT<=0){beltT=Math.max(.25,1-.15*(S.up.belt-1));
       for(const [n,key,open] of [[0,'stock',true],[1,'stock2',has('stall2')]])
@@ -211,10 +216,6 @@ function workers(dt){
     for(const b of belt){const P=PATH[b.n],len=P.slice(1).reduce((a,p,i)=>a+dist(p,P[i]),0);b.t+=dt*(150+60*(S.up.belt-1))/len;
       if(b.t>=1)S[b.n?'stock2':'stock']++}
     belt=belt.filter(b=>b.t<1);
-  }else if(has('depot')&&restockT<=0){
-    restockT=.4;
-    for(const [s,key,open] of [[STALL,'stock',true],[STALL2,'stock2',has('stall2')]])
-      if(open&&S.store>0&&S[key]<10){S.store--;S[key]++;fly(DEPOT,s)}
   }
   cashT-=dt;
   if(has('cashier')&&cashT<=0&&S.cash+S.cash2>0){cashT=1.5;S.money+=S.cash+S.cash2;S.cash=S.cash2=0;ses('money')}
@@ -242,18 +243,19 @@ function goalPoint(){
   if(S.phase===1)return {x:GATE1.x,y:GATE1.y-150};
   if(!has('stall'))return S.carry?STALL:FIRE;
   const nx=nextPad();if(!nx)return null;
-  if(S.cash>0&&!has('cashier')&&!has('depot'))return cashAt(STALL);
-  return S.money>=PRICE[nx[0]]-S.paid[nx[0]]?nx[1]:null;
+  if(S.money>=PRICE[nx[0]]-S.paid[nx[0]])return nx[1];
+  if(!has('cashier')){if(S.cash>0)return cashAt(STALL);if(S.stock>0&&!manned(STALL))return sellSpot(STALL)}
+  return null;
 }
 function taskText(){
   if(S.phase===0)return 'Görev: 20 et topla ('+S.pile+'/20)'+(S.carry?' · ateşe bırak':'');
   if(S.phase===1)return 'Sis açıldı! Çitli alana gir';
   if(!has('stall'))return 'Kurt avla, eti tezgâh yerine götür';
-  if(!has('hunter'))return 'Para kazan, yardımcı avcı tut ('+PRICE.hunter+')';
-  if(!has('depot'))return 'Yeni alanda depoyu aç';
-  if(!has('stall2'))return 'İkinci tezgâhı aç';
-  if(!has('belt'))return 'Bant kur: etler depodan kendi gitsin';
-  if(!has('cashier'))return 'Kasiyer tut: para kendi toplansın';
+  if(!has('hunter'))return 'Tezgâhta durup sat, avcı tut ('+PRICE.hunter+')';
+  if(!has('cashier'))return 'Avcı et toplarken tezgâhta bekle, tezgâhtar tut ('+PRICE.cashier+')';
+  if(!has('depot'))return 'Yeni alanda depoyu aç ('+PRICE.depot+')';
+  if(!has('belt'))return 'Kayan bant kur ('+PRICE.belt+')';
+  if(!has('stall2'))return 'İkinci tezgâhı aç ('+PRICE.stall2+')';
   if(!has('bear'))return 'Kutup ayısı avını aç';
   return 'Hepsi açıldı! Ayı avla, büyümeye devam';
 }
@@ -271,7 +273,7 @@ function loop(t){
 
 // Oyun kapalıyken avcı çalışır (en çok 2 saat)
 function offline(){
-  if(!has('hunter'))return;
+  if(!has('hunter')||!has('cashier'))return;
   const sec=Math.min(7200,(Date.now()-S.time)/1000);if(!(sec>60))return;
   const earn=Math.floor(sec/20)*MEATPRICE;S.cash+=earn;say(hero.x,hero.y-220,'Sen yokken '+earn+' para birikti');save();
 }
@@ -287,7 +289,7 @@ $('upBtn').onclick=()=>{paused=true;upgrades();$('up').classList.add('on')};
 $('upClose').onclick=()=>{paused=false;$('up').classList.remove('on')};
 const soundText=()=>$('sound').textContent=muted?'🔇 Ses kapalı':'🔊 Ses açık';
 $('sound').onclick=()=>{muted=!muted;sesAc();try{localStorage.setItem('snowwar.ses',muted?'0':'1')}catch(e){}soundText()};soundText();
-const NEWSKEY='snowwar.yenilik7';
+const NEWSKEY='snowwar.yenilik8';
 let seen=null;try{seen=localStorage.getItem(NEWSKEY)}catch(e){}
 function showNews(){paused=true;$('menu').classList.remove('on');$('news').classList.add('on')}
 $('newsOk').onclick=()=>{$('news').classList.remove('on');paused=false;try{localStorage.setItem(NEWSKEY,'1')}catch(e){}};
