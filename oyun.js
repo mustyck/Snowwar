@@ -1,8 +1,6 @@
 'use strict';
 const $=id=>document.getElementById(id), cv=$('c'), ctx=cv.getContext('2d');
-const NAMES=['avci-turuncu-on','avci-turuncu-on-balta','avci-turuncu-arka','avci-mavi-on','avci-mavi-arka','ayi-on','kamp-atesi','cadir','cam-agaci','kaya','cit','zincirli-kapi','et','et-tezgahi','depo'];
-for(const c of ['gri','beyaz','siyah'])NAMES.push('kurt-'+c+'-on','kurt-'+c+'-arka');
-for(const k of ['kadin-mor','kadin-yesil','dede-kahve','dede-yesil'])NAMES.push('musteri-'+k+'-on','musteri-'+k+'-arka');
+const NAMES=['kamp-atesi','cadir','cam-agaci','kaya','cit','zincirli-kapi','et','et-tezgahi','depo'];
 const IMG={};
 
 // Dünya yerleşimi
@@ -11,12 +9,13 @@ const FIRE={x:900,y:2500};
 const YARD1={x:900,y:1650,a:750,b:420}, YARD2={x:900,y:810,a:750,b:420};
 const GATE1={x:900,y:2070}, GATE2={x:900,y:1230};
 const STALL={x:560,y:1640}, STALL2={x:1240,y:860}, DEPOT={x:560,y:860}, HIRE={x:1200,y:1660};
-const PRICE={stall:15,hunter:300,depot:400,stall2:500}, MEATPRICE=10, STALLMAX=40;
+const BELT={x:900,y:990}, CASHIER={x:900,y:720}, BEAR={x:900,y:510};
+const PRICE={stall:15,hunter:300,depot:400,stall2:500,belt:600,cashier:700,bear:900}, MEATPRICE=10, STALLMAX=40;
 
 const KEY='snowwar.kayit';
-const fresh=()=>({phase:0,pile:0,money:0,carry:0,paid:{stall:0,hunter:0,depot:0,stall2:0},stock:0,stock2:0,store:0,cash:0,cash2:0,time:Date.now()});
+const fresh=()=>({phase:0,pile:0,money:0,carry:0,paid:{stall:0,hunter:0,depot:0,stall2:0,belt:0,cashier:0,bear:0},up:{weapon:1,cap:1,speed:1,belt:1},stock:0,stock2:0,store:0,cash:0,cash2:0,time:Date.now()});
 let S=fresh();
-try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.paid)S=Object.assign(fresh(),d)}catch(e){}
+try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.paid){S=Object.assign(fresh(),d);S.paid=Object.assign(fresh().paid,d.paid);S.up=Object.assign(fresh().up,d.up)}}catch(e){}
 let resetting=false;
 function save(){if(resetting)return;S.time=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 
@@ -66,6 +65,10 @@ function walkTo(o,to,speed,dt){
 }
 function face(o,dx,dy){if(Math.abs(dx)>.2)o.face=dx>0?-1:1;if(Math.abs(dy)>.2)o.back=dy<0}
 
+function spawnBear(){
+  let p,n=0;do{p={x:rand(330,1470),y:rand(2200,2800)};n++}while(n<40&&(dist(p,FIRE)<320||dist(p,hero)<300));
+  wolves.push({x:p.x,y:p.y,type:'ayi',hp:14,max:14,face:1,back:false,walk:0,bite:1,hit:0,to:null});
+}
 function spawnWolf(){
   const r=Math.random(), type=S.phase>=2&&r<.1?'siyah':r<.22?'beyaz':'gri';
   let p,n=0;
@@ -74,15 +77,18 @@ function spawnWolf(){
 }
 function killWolf(w){
   wolves.splice(wolves.indexOf(w),1);
-  const n=w.type==='siyah'?5:w.type==='beyaz'?4:2;
+  const n=w.type==='ayi'?8:w.type==='siyah'?5:w.type==='beyaz'?4:2;ses('kill');burst(w.x,w.y-50,'#b91c1c',10);
   for(let i=0;i<n;i++)drops.push({x:w.x+rand(-50,50),y:w.y+rand(-30,30),t:0});
 }
-const cap=()=>10;
+const cap=()=>10+5*(S.up.cap-1);
+const damage=()=>1+.5*(S.up.weapon-1), coolDown=()=>Math.max(.22,.45-.03*(S.up.weapon-1)), pace=()=>300+28*(S.up.speed-1);
+let shake=0,parts=[];
+function burst(x,y,color,n){for(let i=0;i<n;i++){const a=rand(0,7),v=rand(80,260);parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-90,color,life:rand(.3,.55)})}}
 function fly(a,b,img){flies.push({a:{x:a.x,y:a.y-70},b:{x:b.x,y:b.y-50},t:0,img:img||'et'})}
 
 // Girdi: ekranda sürükle
 const stick={id:null,x:0,y:0,dx:0,dy:0},keys={};
-cv.addEventListener('pointerdown',e=>{if(stick.id!==null)return;stick.id=e.pointerId;stick.x=e.clientX;stick.y=e.clientY;stick.dx=stick.dy=0;try{cv.setPointerCapture(e.pointerId)}catch(_){}});
+cv.addEventListener('pointerdown',e=>{if(stick.id!==null)return;stick.id=e.pointerId;stick.x=e.clientX;stick.y=e.clientY;stick.dx=stick.dy=0;sesAc();try{cv.setPointerCapture(e.pointerId)}catch(_){}});
 cv.addEventListener('pointermove',e=>{if(e.pointerId!==stick.id)return;let dx=e.clientX-stick.x,dy=e.clientY-stick.y;const d=Math.hypot(dx,dy),m=55;if(d>m){dx*=m/d;dy*=m/d}stick.dx=dx/m;stick.dy=dy/m});
 const up=e=>{if(e.pointerId===stick.id){stick.id=null;stick.dx=stick.dy=0}};
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
@@ -95,16 +101,18 @@ function update(dt){
   // ana karakter
   let dx=stick.dx+(keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0),dy=stick.dy+(keys.ArrowDown?1:0)-(keys.ArrowUp?1:0);
   const m=Math.hypot(dx,dy);
-  if(m>.15){const k=Math.max(1,m);if(move(hero,dx/k*300*dt,dy/k*300*dt)){hero.walk+=dt*11;stepT-=dt;if(stepT<=0){stepT=.28;foot*=-1;prints.push({x:hero.x+foot*16,y:hero.y-2,life:3})}}face(hero,dx,dy)}
+  if(m>.15){const k=Math.max(1,m);if(move(hero,dx/k*pace()*dt,dy/k*pace()*dt)){hero.walk+=dt*11;stepT-=dt;if(stepT<=0){stepT=.28;foot*=-1;prints.push({x:hero.x+foot*16,y:hero.y-2,life:3})}}face(hero,dx,dy)}
   hero.cool-=dt;hero.atk=Math.max(0,hero.atk-dt);hero.hurt=Math.max(0,hero.hurt-dt);
   const target=wolves.find(w=>dist(w,hero)<125);
   if(target&&hero.cool<=0){
-    hero.cool=.45;hero.atk=.22;target.hp--;target.hit=.15;face(hero,target.x-hero.x,target.y-hero.y);
+    hero.cool=coolDown();hero.atk=.22;target.hp-=damage();target.hit=.15;shake=7;ses('hit');burst(target.x,target.y-60,'#fff',5);say(target.x,target.y-150,'-'+Math.round(damage()*20));face(hero,target.x-hero.x,target.y-hero.y);
     if(target.hp<=0)killWolf(target);
   }
   if(!wolves.some(w=>dist(w,hero)<260))hero.hp=Math.min(100,hero.hp+14*dt);
   // kurtlar
-  const want=S.phase===0?5:7;
+  const bears=wolves.filter(w=>w.type==='ayi').length;
+  if(has('bear')&&bears<2&&Math.random()<dt*.4)spawnBear();
+  const want=(S.phase===0?5:7)+bears;
   tick-=dt;if(wolves.length<want&&tick<=0){spawnWolf();tick=1.1}
   for(const w of wolves){
     w.hit=Math.max(0,w.hit-dt);w.bite-=dt;
@@ -118,15 +126,16 @@ function update(dt){
       if(!inside(YARD1,n)&&n.y>2000&&n.y<H-60&&n.x>200&&n.x<W-200&&dist(n,FIRE)>150){face(w,n.x-w.x,n.y-w.y);w.x=n.x;w.y=n.y;w.walk+=dt*(chase?12:6)}else w.to=null;
     }
     if(chase&&d<100&&w.bite<=0){
-      w.bite=1.4;hero.hp-=w.type==='siyah'?16:8;hero.hurt=.3;
+      w.bite=1.4;hero.hp-=w.type==='ayi'?22:w.type==='siyah'?16:8;shake=10;hero.hurt=.3;
       if(hero.hp<=0){hero.hp=100;hero.x=FIRE.x;hero.y=FIRE.y+170;if(S.carry)say(hero.x,hero.y-190,'Taşıdığın et gitti');S.carry=0;w.to=null}
     }
   }
   // etleri topla
-  for(let i=drops.length-1;i>=0;i--){const d=drops[i];d.t+=dt;if(d.t>.35&&S.carry<cap()&&dist(d,hero)<110){fly(d,hero);S.carry++;drops.splice(i,1)}else if(d.t>60)drops.splice(i,1)}
+  for(let i=drops.length-1;i>=0;i--){const d=drops[i];d.t+=dt;if(d.t>.35&&S.carry<cap()&&dist(d,hero)<110){fly(d,hero);ses('pick');S.carry++;drops.splice(i,1)}else if(d.t>60)drops.splice(i,1)}
   deliver(dt);
   workers(dt);
   for(const f of flies)f.t+=dt*3.2;flies=flies.filter(f=>f.t<1);
+  for(const p of parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=500*dt;p.life-=dt}parts=parts.filter(p=>p.life>0);shake=Math.max(0,shake-dt*40);
   for(const t of texts)t.life-=dt;texts=texts.filter(t=>t.life>0);
   if(S.phase>0)reveal=Math.min(1,reveal+dt/2.5);
   if(has('hunter'))reveal2=Math.min(1,reveal2+dt/2.5);
@@ -137,11 +146,11 @@ function pay(key,at,dt){
   if(has(key)||dist(hero,at)>110)return;
   payT-=dt;if(payT>0)return;payT=.05;
   if(key==='stall'){
-    if(!S.carry)return;S.carry--;S.paid.stall++;fly(hero,at);
-    if(has('stall')){S.stock=Math.min(STALLMAX,S.pile);S.pile=0;say(at.x,at.y-200,'Tezgâh açıldı!');save()}
+    if(!S.carry)return;S.carry--;S.paid.stall++;fly(hero,at);ses('sell');
+    if(has('stall')){ses('up');S.stock=Math.min(STALLMAX,S.pile);S.pile=0;say(at.x,at.y-200,'Tezgâh açıldı!');save()}
   }else{
-    const v=Math.min(10,S.money,PRICE[key]-S.paid[key]);if(!v)return;S.money-=v;S.paid[key]+=v;
-    if(has(key)){say(at.x,at.y-200,key==='hunter'?'Avcı işe başladı! Yeni alan açıldı':key==='depot'?'Depo açıldı!':'İkinci tezgâh açıldı!');save()}
+    const v=Math.min(10,S.money,PRICE[key]-S.paid[key]);if(!v)return;S.money-=v;S.paid[key]+=v;ses('money');
+    if(has(key)){say(at.x,at.y-200,{hunter:'Avcı işe başladı! Yeni alan açıldı',depot:'Depo açıldı!',stall2:'İkinci tezgâh açıldı!',belt:'Bant çalışıyor!',cashier:'Kasiyerler işe başladı!',bear:'Kutup ayıları geldi!'}[key]);ses('up');burst(at.x,at.y-60,'#fbbf24',26);save()}
   }
 }
 function deliver(dt){
@@ -154,14 +163,20 @@ function deliver(dt){
   if(S.phase===1){if(inside(YARD1,hero)&&hero.y<GATE1.y-60){S.phase=2;save()}return}
   if(!has('stall')){pay('stall',STALL,dt);return}
   for(const [at,key,open] of [[STALL,'stock',true],[STALL2,'stock2',has('stall2')],[DEPOT,'store',has('depot')]]){
-    if(open&&S.carry&&dist(hero,at)<170&&act<=0&&(key==='store'||S[key]<STALLMAX)){act=.07;S.carry--;S[key]++;fly(hero,at)}
+    if(open&&S.carry&&dist(hero,at)<170&&act<=0&&(key==='store'||S[key]<STALLMAX)){act=.07;S.carry--;S[key]++;fly(hero,at);ses('sell')}
   }
-  if(!has('hunter'))pay('hunter',HIRE,dt);
-  else{pay('depot',DEPOT,dt);if(has('depot'))pay('stall2',STALL2,dt)}
+  const nx=nextPad();if(nx)pay(nx[0],nx[1],dt);
   for(const [at,key] of [[STALL,'cash'],[STALL2,'cash2']]){
-    if(S[key]>0&&dist(hero,cashAt(at))<120){S.money+=S[key];say(hero.x,hero.y-190,'+'+S[key]);S[key]=0;save()}
+    if(S[key]>0&&dist(hero,cashAt(at))<120){S.money+=S[key];ses('money');say(hero.x,hero.y-190,'+'+S[key]);S[key]=0;save()}
   }
 }
+// sıradaki satın alınacak şey
+const PADS=[['hunter',HIRE,'Avcı tut'],['depot',DEPOT,'Depo'],['stall2',STALL2,'Tezgâh 2'],['belt',BELT,'Bant'],['cashier',CASHIER,'Kasiyer'],['bear',BEAR,'Ayı avı']];
+const nextPad=()=>has('stall')?PADS.find(p=>!has(p[0])):null;
+const PATH=[[DEPOT,GATE2,STALL],[DEPOT,STALL2]];
+let belt=[],beltT=0,cashT=0;
+function along(path,t){const L=path.slice(1).map((p,i)=>dist(p,path[i]));let d=t*L.reduce((a,b)=>a+b,0),i=0;
+  while(i<L.length-1&&d>L[i])d-=L[i++];const a=path[i],b=path[i+1],k=Math.min(1,d/L[i]);return {x:a.x+(b.x-a.x)*k,y:a.y+(b.y-a.y)*k}}
 const cashAt=s=>({x:s.x+(s===STALL?225:-225),y:s.y+90});
 
 const KINDS=['kadin-mor','kadin-yesil','dede-kahve','dede-yesil'];
@@ -183,25 +198,34 @@ function workers(dt){
     if(there&&i===0){
       c.back=true;c.wait+=dt;
       if(c.wait>.6&&S[key]>0){
-        const q=Math.min(c.want,S[key]);S[key]-=q;S[c.n?'cash2':'cash']+=q*MEATPRICE;fly(st,c);c.state=2;
+        const q=Math.min(c.want,S[key]);S[key]-=q;S[c.n?'cash2':'cash']+=q*MEATPRICE;fly(st,c);c.state=2;ses('sell');say(st.x,st.y-190,'+'+q*MEATPRICE);
       }
     }
   }
   customers=customers.filter(c=>!c.gone);
-  // depo boşalan tezgâhı doldurur
-  restockT-=dt;
-  if(has('depot')&&restockT<=0){
+  // depo tezgâhları doldurur: bant varsa sürekli, yoksa yalnız azalınca
+  restockT-=dt;beltT-=dt;
+  if(has('belt')){
+    if(beltT<=0){beltT=Math.max(.25,1-.15*(S.up.belt-1));
+      for(const [n,key,open] of [[0,'stock',true],[1,'stock2',has('stall2')]])
+        if(open&&S.store>0&&S[key]+belt.filter(b=>b.n===n).length<30){S.store--;belt.push({n,t:0})}}
+    for(const b of belt){const P=PATH[b.n],len=P.slice(1).reduce((a,p,i)=>a+dist(p,P[i]),0);b.t+=dt*(150+60*(S.up.belt-1))/len;
+      if(b.t>=1)S[b.n?'stock2':'stock']++}
+    belt=belt.filter(b=>b.t<1);
+  }else if(has('depot')&&restockT<=0){
     restockT=.4;
     for(const [s,key,open] of [[STALL,'stock',true],[STALL2,'stock2',has('stall2')]])
       if(open&&S.store>0&&S[key]<10){S.store--;S[key]++;fly(DEPOT,s)}
   }
+  cashT-=dt;
+  if(has('cashier')&&cashT<=0&&S.cash+S.cash2>0){cashT=1.5;S.money+=S.cash+S.cash2;S.cash=S.cash2=0;ses('money')}
   // yardımcı avcı
   if(has('hunter')){
     if(!hunter)hunter={x:HIRE.x,y:HIRE.y,carry:0,cool:0,atk:0,face:1,back:false,walk:0,state:0};
     const h=hunter;h.cool-=dt;h.atk=Math.max(0,h.atk-dt);
     if(h.carry>=6)h.state=1;
     if(h.state===0){
-      const w=wolves.filter(w=>w.type!=='siyah').sort((a,b)=>dist(a,h)-dist(b,h))[0];
+      const w=wolves.filter(w=>w.type!=='siyah'&&w.type!=='ayi').sort((a,b)=>dist(a,h)-dist(b,h))[0];
       const d=drops.filter(d=>dist(d,h)<200)[0];
       if(d){if(walkTo(h,d,190,dt)||dist(h,d)<50){drops.splice(drops.indexOf(d),1);h.carry++}}
       else if(w){if(dist(h,w)>100)walkTo(h,w,190,dt);else if(h.cool<=0){h.cool=.8;h.atk=.22;w.hp--;w.hit=.15;if(w.hp<=0)killWolf(w)}}
@@ -221,32 +245,7 @@ function resize(){dpr=Math.min(2,devicePixelRatio||1);VW=innerWidth;VH=innerHeig
 addEventListener('resize',resize);resize();
 function shadow(x,y,r){ctx.fillStyle='rgba(40,70,110,.22)';ctx.beginPath();ctx.ellipse(x,y,r,r*.36,0,0,7);ctx.fill()}
 // phase verilirse bacaklar ayrı çizilip sırayla kaldırılır (adım atma)
-function sprite(name,x,y,h,flip,tilt,squash,phase,lift){
-  const im=IMG[name];if(!im||!im.width)return;const w=h*im.width/im.height;
-  ctx.save();ctx.translate(x,y);if(tilt)ctx.rotate(tilt);ctx.scale(flip?-1:1,squash||1);
-  if(phase===undefined)ctx.drawImage(im,-w/2,-h,w,h);
-  else{
-    const cut=.64,iw=im.width,ih=im.height,leg=h*(1-cut),bob=-Math.abs(Math.cos(phase))*h*.045;
-    for(const side of [0,1]){
-      const p=phase+side*Math.PI,up=Math.max(0,Math.sin(p))*h*lift;
-      // her bacak kalçadan öne arkaya sallanır ve ileri giderken yerden kalkar
-      ctx.save();ctx.translate(side?w*.16:-w*.16,-leg-up);ctx.rotate(Math.cos(p)*.34);
-      ctx.drawImage(im,side*iw/2,ih*cut,iw/2,ih*(1-cut),side?-w*.16:-w*.34,0,w/2,leg);
-      ctx.restore();
-    }
-    // gövde bacakların üstüne biner, ek yeri görünmez
-    ctx.drawImage(im,0,0,iw,ih*(cut+.05),-w/2,-h+bob,w,h*(cut+.05));
-  }
-  ctx.restore();
-}
 function prop(name,x,y,w,flip){const im=IMG[name];if(!im||!im.width)return;const h=w*im.height/im.width;ctx.save();ctx.translate(x,y);if(flip)ctx.scale(-1,1);ctx.drawImage(im,-w/2,-h,w,h);ctx.restore()}
-function person(o,front,back,h,moving){
-  const swing=o.atk>0?Math.sin(o.atk/.22*Math.PI):0,dir=o.face>0?-1:1;
-  shadow(o.x,o.y,h*.25);
-  const lean=swing?dir*swing*.2:moving?dir*.07+Math.sin(o.walk)*.07:0;
-  sprite(o.back?back:front,o.x+dir*swing*22,o.y,h,o.face<0,lean,moving?1:1+Math.sin(T*2.4+o.x)*.012,moving?o.walk:undefined,.13);
-  if(o.atk>0){const k=1-o.atk/.22,s=o.face>0?-1:1;ctx.strokeStyle='rgba(255,255,255,'+(1-k)+')';ctx.lineWidth=12;ctx.lineCap='round';ctx.beginPath();const a=s>0?-1.4+k*2:4.54-k*2;ctx.arc(o.x+s*40,o.y-70,75,a-s*.8,a,s<0);ctx.stroke()}
-}
 function stack(x,y,n){for(let i=0;i<Math.min(n,10);i++)prop('et',x+(i%2?3:-3),y-i*8,38,i%2)}
 function pad(at,label,have,need,unit){
   ctx.save();ctx.translate(at.x,at.y);
@@ -279,7 +278,7 @@ function draw(){
   const hw=VW/scale/2,hh=VH/scale/2;
   const cx=hw*2>=W?W/2:Math.max(hw,Math.min(W-hw,cam.x)),cy=Math.max(hh,Math.min(H-hh+60,cam.y));
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#dfeaf7';ctx.fillRect(0,0,VW,VH);
-  ctx.translate(VW/2,VH/2);ctx.scale(scale,scale);ctx.translate(-cx,-cy);
+  ctx.translate(VW/2,VH/2);ctx.scale(scale,scale);ctx.translate(-cx+rand(-shake,shake)/2,-cy+rand(-shake,shake)/2);
   ctx.fillStyle='#fff';for(const [x,y,r] of dots){ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill()}
   // yol ve alan zemini
   if(S.phase>0){ctx.fillStyle='rgba(170,140,110,.22)';
@@ -288,13 +287,14 @@ function draw(){
   }
   if(S.phase>=2){
     if(!has('stall'))pad(STALL,'Tezgâh',S.paid.stall,PRICE.stall,'🥩');
-    else if(!has('hunter'))pad(HIRE,'Avcı tut',S.paid.hunter,PRICE.hunter,'💰');
-    if(has('hunter')){
-      if(!has('depot'))pad(DEPOT,'Depo',S.paid.depot,PRICE.depot,'💰');
-      else if(!has('stall2'))pad(STALL2,'Tezgâh 2',S.paid.stall2,PRICE.stall2,'💰');
-    }
+    const nx=nextPad();if(nx)pad(nx[1],nx[2],S.paid[nx[0]],PRICE[nx[0]],'💰');
   }
-  for(const p of prints){ctx.fillStyle='rgba(90,120,165,'+(.22*Math.min(1,p.life))+')';ctx.beginPath();ctx.ellipse(p.x,p.y,10,6,0,0,7);ctx.fill()}
+  if(has('belt'))for(const P of PATH.slice(0,has('stall2')?2:1)){
+    ctx.lineJoin=ctx.lineCap='round';ctx.beginPath();P.forEach((p,i)=>ctx[i?'lineTo':'moveTo'](p.x,p.y+20));
+    ctx.strokeStyle='#1e293b';ctx.lineWidth=62;ctx.stroke();ctx.strokeStyle='#64748b';ctx.lineWidth=48;ctx.stroke();
+    ctx.strokeStyle='#94a3b8';ctx.setLineDash([14,26]);ctx.lineDashOffset=-T*150;ctx.lineWidth=40;ctx.lineCap='butt';ctx.stroke();ctx.setLineDash([]);
+  }
+  for(const b of belt){const p=along(PATH[b.n],b.t);prop('et',p.x,p.y+40,48)}
   const list=[];
   for(const [n,x,y,w] of deco)list.push({y,f:()=>{shadow(x,y-6,w*.3);prop(n,x,y,n==='kaya'?w:w*.65)}});
   list.push({y:FIRE.y+40,f:()=>{prop('kamp-atesi',FIRE.x,FIRE.y+80+Math.sin(T*9)*1.5,230)}});
@@ -312,18 +312,21 @@ function draw(){
   }
   if(has('depot'))list.push({y:DEPOT.y+30,f:()=>{shadow(DEPOT.x,DEPOT.y+30,180);prop('depo',DEPOT.x,DEPOT.y+85,370);badge(DEPOT.x,DEPOT.y-260,'🥩 '+S.store)}});
   for(const d of drops)list.push({y:d.y,f:()=>{const j=d.t<.35?Math.sin(d.t/.35*Math.PI)*40:0;shadow(d.x,d.y,28);prop('et',d.x,d.y+10-j,62)}});
-  for(const w of wolves)list.push({y:w.y,f:()=>{const h=w.type==='siyah'?185:150,st=Math.sin(w.walk);shadow(w.x,w.y,h*.32);const go=Math.abs(w.x-(w.px??w.x))+Math.abs(w.y-(w.py??w.y))>.05;w.px=w.x;w.py=w.y;
-    ctx.save();if(w.hit>0)ctx.globalAlpha=.55;sprite('kurt-'+w.type+(w.back?'-arka':'-on'),w.x,w.y,h,w.face<0,go?st*.025:0,go?1:1+Math.sin(T*2+w.max+w.y*.01)*.012,go?w.walk:undefined,.1);ctx.restore();
+  const gone=(o)=>{const go=Math.abs(o.x-(o.px??o.x))+Math.abs(o.y-(o.py??o.y))>.05;o.px=o.x;o.py=o.y;return go};
+  const FUR={gri:['#334155','#64748b','#e2e8f0'],beyaz:['#94a3b8','#e2e8f0','#fff'],siyah:['#020617','#1e293b','#475569']};
+  for(const w of wolves)list.push({y:w.y,f:()=>{const go=gone(w),bear=w.type==='ayi',h=bear?185:135;
+    if(bear)drawBear(w.x,w.y,-w.face,w.walk*.6,go,w.hit>0);else drawWolf(w.x,w.y,-w.face,w.walk,go,w.hit>0,FUR[w.type]);
     if(w.hp<w.max){ctx.fillStyle='#1b2a44';ctx.fillRect(w.x-45,w.y-h-18,90,12);ctx.fillStyle='#e5484d';ctx.fillRect(w.x-43,w.y-h-16,86*w.hp/w.max,8)}}});
-  for(const c of customers)list.push({y:c.y,f:()=>person(c,'musteri-'+c.kind+'-on','musteri-'+c.kind+'-arka',165,c.moving)});
-  if(hunter)list.push({y:hunter.y,f:()=>{const go=Math.abs(hunter.x-(hunter.px??hunter.x))+Math.abs(hunter.y-(hunter.py??hunter.y))>.05;hunter.px=hunter.x;hunter.py=hunter.y;person(hunter,'avci-mavi-on','avci-mavi-arka',165,go);stack(hunter.x-hunter.face*-45,hunter.y-80,hunter.carry)}});
+  for(const c of customers)list.push({y:c.y,f:()=>{drawPerson(c.x,c.y,-c.face,c.walk,c.moving,c.kind);if(c.state!==2&&!c.moving)badge(c.x,c.y-180,'🥩×'+c.want)}});
+  if(has('cashier'))for(const [st,open] of [[STALL,true],[STALL2,has('stall2')]])if(open)list.push({y:st.y+31,f:()=>drawPerson(st.x+(st===STALL?170:-170),st.y+20,st===STALL?-1:1,0,false,'')});
+  if(hunter)list.push({y:hunter.y,f:()=>{const go=gone(hunter);drawHunter(hunter.x,hunter.y,-hunter.face,hunter.walk,go,hunter.atk/.22,'#2563eb','#1e3a8a','#fb923c',3);stack(hunter.x+hunter.face*55,hunter.y-60,hunter.carry)}});
   list.push({y:hero.y,f:()=>{ctx.save();if(hero.hurt>0)ctx.globalAlpha=.6;
     const moving=Math.hypot(stick.dx,stick.dy)>.15||keys.ArrowUp||keys.ArrowDown||keys.ArrowLeft||keys.ArrowRight;
-    if(!hero.back)stack(hero.x+(hero.face>0?55:-55),hero.y-70,S.carry);
-    person(hero,'avci-turuncu-on-balta','avci-turuncu-arka',185,moving);
-    if(hero.back)stack(hero.x,hero.y-55,S.carry);ctx.restore()}});
+    drawHunter(hero.x,hero.y,-hero.face,hero.walk,moving,hero.atk/.22,'#ea580c','#9a3412','#fbbf24',3.3);
+    stack(hero.x+hero.face*62,hero.y-60,S.carry);ctx.restore()}});
   list.sort((a,b)=>a.y-b.y);for(const o of list)o.f();
   for(const f of flies){const t=f.t,x=f.a.x+(f.b.x-f.a.x)*t,y=f.a.y+(f.b.y-f.a.y)*t-Math.sin(t*Math.PI)*90;prop(f.img,x,y+25,52)}
+  for(const p of parts){ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,7,0,7);ctx.fill()}
   // sis
   const FOG='205,218,236';
   if(reveal<1){const r=470+reveal*reveal*3000;
@@ -345,10 +348,9 @@ function goalPoint(){
   if(S.phase===0)return S.carry>=Math.min(cap(),20-S.pile)?FIRE:null;
   if(S.phase===1)return {x:GATE1.x,y:GATE1.y-150};
   if(!has('stall'))return S.carry?STALL:FIRE;
-  if(!has('hunter'))return S.cash>0?cashAt(STALL):S.money>=PRICE.hunter-S.paid.hunter?HIRE:null;
-  if(!has('depot'))return S.money>=PRICE.depot-S.paid.depot?DEPOT:null;
-  if(!has('stall2'))return S.money>=PRICE.stall2-S.paid.stall2?STALL2:null;
-  return null;
+  const nx=nextPad();if(!nx)return null;
+  if(S.cash>0&&!has('cashier')&&!has('depot'))return cashAt(STALL);
+  return S.money>=PRICE[nx[0]]-S.paid[nx[0]]?nx[1]:null;
 }
 function taskText(){
   if(S.phase===0)return 'Görev: 20 et topla ('+S.pile+'/20)'+(S.carry?' · ateşe bırak':'');
@@ -357,7 +359,10 @@ function taskText(){
   if(!has('hunter'))return 'Para kazan, yardımcı avcı tut ('+PRICE.hunter+')';
   if(!has('depot'))return 'Yeni alanda depoyu aç';
   if(!has('stall2'))return 'İkinci tezgâhı aç';
-  return 'Bölüm 1 tamam! Devamı yakında';
+  if(!has('belt'))return 'Bant kur: etler depodan kendi gitsin';
+  if(!has('cashier'))return 'Kasiyer tut: para kendi toplansın';
+  if(!has('bear'))return 'Kutup ayısı avını aç';
+  return 'Hepsi açıldı! Ayı avla, büyümeye devam';
 }
 const hud={};
 function setText(id,v){if(hud[id]!==v){hud[id]=v;$(id).textContent=v}}
@@ -377,7 +382,19 @@ function offline(){
   const sec=Math.min(7200,(Date.now()-S.time)/1000);if(!(sec>60))return;
   const earn=Math.floor(sec/20)*MEATPRICE;S.cash+=earn;say(hero.x,hero.y-220,'Sen yokken '+earn+' para birikti');save();
 }
-const NEWSKEY='snowwar.yenilik3';
+const UPS=[['weapon','🪓 Silah gücü',60],['cap','🎒 Taşıma',50],['speed','🥾 Hız',50],['belt','⚙️ Bant hızı',120]];
+const upCost=(k,base)=>Math.round(base*Math.pow(1.6,S.up[k]-1));
+function upgrades(){
+  $('upList').innerHTML='';
+  for(const [k,name,base] of UPS){const locked=k==='belt'&&!has('belt'),max=S.up[k]>=8,c=upCost(k,base),b=document.createElement('button');
+    b.textContent=name+' · Sv. '+S.up[k]+' — '+(locked?'önce bant kur':max?'en üst':'💰 '+c);b.disabled=locked||max||S.money<c;
+    b.onclick=()=>{S.money-=c;S.up[k]++;sesAc();ses('up');save();upgrades()};$('upList').appendChild(b)}
+}
+$('upBtn').onclick=()=>{paused=true;upgrades();$('up').classList.add('on')};
+$('upClose').onclick=()=>{paused=false;$('up').classList.remove('on')};
+const soundText=()=>$('sound').textContent=muted?'🔇 Ses kapalı':'🔊 Ses açık';
+$('sound').onclick=()=>{muted=!muted;sesAc();try{localStorage.setItem('snowwar.ses',muted?'0':'1')}catch(e){}soundText()};soundText();
+const NEWSKEY='snowwar.yenilik4';
 let seen=null;try{seen=localStorage.getItem(NEWSKEY)}catch(e){}
 function showNews(){paused=true;$('menu').classList.remove('on');$('news').classList.add('on')}
 $('newsOk').onclick=()=>{$('news').classList.remove('on');paused=false;try{localStorage.setItem(NEWSKEY,'1')}catch(e){}};
