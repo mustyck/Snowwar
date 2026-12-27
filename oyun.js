@@ -289,7 +289,7 @@ $('upBtn').onclick=()=>{paused=true;upgrades();$('up').classList.add('on')};
 $('upClose').onclick=()=>{paused=false;$('up').classList.remove('on')};
 const soundText=()=>$('sound').textContent=muted?'🔇 Ses kapalı':'🔊 Ses açık';
 $('sound').onclick=()=>{muted=!muted;sesAc();try{localStorage.setItem('snowwar.ses',muted?'0':'1')}catch(e){}soundText()};soundText();
-const NEWSKEY='snowwar.yenilik8';
+const NEWSKEY='snowwar.yenilik9';
 let seen=null;try{seen=localStorage.getItem(NEWSKEY)}catch(e){}
 function showNews(){paused=true;$('menu').classList.remove('on');$('news').classList.add('on')}
 $('newsOk').onclick=()=>{$('news').classList.remove('on');paused=false;try{localStorage.setItem(NEWSKEY,'1')}catch(e){}};
@@ -301,4 +301,5 @@ $('reset').onclick=()=>{if(!sure){sure=true;$('reset').textContent='Emin misin? 
 document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
 addEventListener('pagehide',save);
 
-offline();if(seen)paused=false;else showNews();requestAnimationFrame(loop);
+// çizim dosyası (uc.js) sonradan yüklenir; oyun ancak hepsi gelince başlar
+addEventListener('load',()=>{offline();if(seen)paused=false;else showNews();requestAnimationFrame(loop)});
