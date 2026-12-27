@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#1b2a44">
+<title>Snowwar</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#1b2a44;font-family:system-ui,sans-serif}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+.top{position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 8px);display:flex;gap:8px;align-items:center;pointer-events:none}
+.pill{background:rgba(20,32,56,.85);color:#fff;border-radius:20px;padding:7px 13px;font-weight:700;font-size:15px;white-space:nowrap}
+.sp{flex:1}
+button{font:inherit;border:0;cursor:pointer}
+#menuBtn{pointer-events:auto;background:rgba(20,32,56,.85);color:#fff;border-radius:50%;width:36px;height:36px;font-size:18px}
+#task{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 54px);background:#fff;color:#1b2a44;border-radius:14px;padding:8px 14px;font-weight:700;font-size:14px;text-align:center;width:max-content;max-width:92%;box-shadow:0 3px 10px #0005}
+.box{position:fixed;inset:0;background:#0b1224cc;display:none;align-items:center;justify-content:center;padding:20px}
+.box.on{display:flex}
+.card{background:#fff;color:#1b2a44;border-radius:18px;padding:20px;max-width:360px;width:100%;max-height:85%;overflow:auto}
+.card h2{margin-bottom:10px;font-size:20px}
+.card li{margin:0 0 6px 18px;font-size:14px;line-height:1.4}
+.card button{display:block;width:100%;margin-top:10px;padding:12px;border-radius:12px;background:#e8702a;color:#fff;font-weight:700}
+.card button.alt{background:#e6ebf5;color:#1b2a44}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="top"><div class="pill">💰 <span id="money">0</span></div><div class="pill">🥩 <span id="carry">0/10</span></div><div class="pill">❤️ <span id="hp">100</span></div><div class="sp"></div><button id="menuBtn" aria-label="Menü">☰</button></div>
+<div id="task">Yükleniyor…</div>
+<div class="box" id="news"><div class="card"><h2>Snowwar — ilk sürüm</h2><ul>
+<li>Parmağını ekranda sürükleyerek yürü.</li><li>Kurda yaklaşınca baltanla kendin saldırırsın.</li><li>20 et topla, ateşin yanına bırak, sis açılsın.</li><li>Çitli alanda tezgâh, yardımcı avcı ve depo açılır.</li></ul><button id="newsOk">Başla</button></div></div>
+<div class="box" id="menu"><div class="card"><h2>Menü</h2><button id="resume">Devam et</button><button class="alt" id="showNews">Yenilikler</button><button class="alt" id="reset">Baştan başla</button></div></div>
+<script src="oyun.js"></script>
+</body>
+</html>
