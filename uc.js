@@ -213,7 +213,7 @@ function fenceDraw(Y,gates){
       at(x,y,ang,()=>{const L=len*U;push();move3(0,0,-L/2);fencePost();pop();push();move3(0,0,L/2);fencePost();pop();
         cube('#795039',0,.42,0,.12,.15,L);cube('#795039',0,.9,0,.12,.15,L)})}}
 }
-function stackDraw(o,n,back){at(o.x,o.y,o.ang,()=>{for(let i=0;i<Math.min(n,14);i++)meatModel(i%2?.03:-.03,1.05+i*.22,back)})}
+function stackDraw(o,n,back){at(o.x,o.y,o.ang,()=>{for(let i=0;i<Math.min(n,15);i++)meatModel(i%2?.03:-.03,1.05+i*.22,back)})}
 const PADCOL='#e8702a';
 function padDraw(p,have,need){
   gl.depthMask(false);at(p.x,p.y,0,()=>{cube('#ffffff',0,.03,0,2.7,.02,2,.75);const k=have/need;if(k>0)cube(PADCOL,0,.05,1-k,2.7,.02,2*k,.55);

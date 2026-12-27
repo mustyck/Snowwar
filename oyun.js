@@ -222,17 +222,19 @@ function workers(dt){
   if(has('hunter')){
     if(!hunter)hunter={x:HIRE.x,y:HIRE.y,carry:0,cool:0,atk:0,face:1,back:false,walk:0,state:0};
     const h=hunter;h.cool-=dt;h.atk=Math.max(0,h.atk-dt);
-    if(h.carry>=6)h.state=1;
+    if(h.carry>=15)h.state=1;
     if(h.state===0){
       const w=wolves.filter(w=>w.type!=='siyah'&&w.type!=='ayi').sort((a,b)=>dist(a,h)-dist(b,h))[0];
       const d=drops.filter(d=>dist(d,h)<200)[0];
-      if(d){if(walkTo(h,d,190,dt)||dist(h,d)<50){drops.splice(drops.indexOf(d),1);h.carry++}}
+      if(d){if(walkTo(h,d,190,dt)||dist(h,d)<50){drops.splice(drops.indexOf(d),1);h.carry=Math.min(15,h.carry+1)}}
       else if(w){if(dist(h,w)>100)walkTo(h,w,190,dt);else if(h.cool<=0){h.cool=.8;h.atk=.22;w.hp--;w.hit=.15;if(w.hp<=0)killWolf(w)}}
     }else{
       const dest=has('depot')&&S.stock>=10?DEPOT:STALL;
       if(walkTo(h,{x:dest.x+60,y:dest.y+90},190,dt)){
-        if(dest===DEPOT)S.store+=h.carry;else S.stock=Math.min(STALLMAX,S.stock+h.carry);
-        fly(h,dest);h.carry=0;h.state=0;
+        // tezgâha sığmayan et kaybolmaz, avcı yer açılmasını bekler
+        const n=dest===DEPOT?h.carry:Math.min(h.carry,STALLMAX-S.stock);
+        if(n>0){if(dest===DEPOT)S.store+=n;else S.stock+=n;h.carry-=n;fly(h,dest)}
+        if(!h.carry)h.state=0;
       }
     }
   }
@@ -288,7 +290,7 @@ $('upBtn').onclick=()=>{paused=true;upgrades();$('up').classList.add('on')};
 $('upClose').onclick=()=>{paused=false;$('up').classList.remove('on')};
 const soundText=()=>$('sound').textContent=muted?'🔇 Ses kapalı':'🔊 Ses açık';
 $('sound').onclick=()=>{muted=!muted;sesAc();try{localStorage.setItem('snowwar.ses',muted?'0':'1')}catch(e){}soundText()};soundText();
-const NEWSKEY='snowwar.yenilik5';
+const NEWSKEY='snowwar.yenilik6';
 let seen=null;try{seen=localStorage.getItem(NEWSKEY)}catch(e){}
 function showNews(){paused=true;$('menu').classList.remove('on');$('news').classList.add('on')}
 $('newsOk').onclick=()=>{$('news').classList.remove('on');paused=false;try{localStorage.setItem(NEWSKEY,'1')}catch(e){}};
