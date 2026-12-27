@@ -3,7 +3,7 @@
 const glc=document.createElement('canvas');glc.id='gl';document.body.insertBefore(glc,cv);
 const gl=glc.getContext('webgl',{antialias:true});
 if(!gl)document.getElementById('task').textContent='Bu telefonda 3D desteklenmiyor';
-const U=1/70, YAW=.35, PITCH=.82, FOV=42*Math.PI/180;
+const U=1/70, YAW=0, PITCH=.82, FOV=42*Math.PI/180;
 const SKY=[.73,.84,.91];
 
 const VS=`attribute vec3 p,n;uniform mat4 vp,m;varying vec3 vn,vw;
@@ -191,11 +191,11 @@ function badge(wx,wy,h,t,bg){const p=proj(wx,wy,h);ctx.font='800 14px system-ui'
 
 const seeded=(function(){let s=7;return ()=>(s=(s*16807)%2147483647)/2147483647})();
 const trees=[],rocks=[],drifts=[],ridge=[];
-for(let y=150;y<H+200;y+=190){trees.push([-20+seeded()*150,y+seeded()*70,.8+seeded()*.5]);trees.push([W+20-seeded()*150,y+90+seeded()*70,.8+seeded()*.5])}
-for(let x=100;x<W;x+=260)trees.push([x+seeded()*90,H+60+seeded()*120,.8+seeded()*.4]);
-for(const p of [[260,2130],[1540,2150],[300,2860],[1500,2850],[230,1260],[1570,1250],[250,2420],[1580,2480],[700,330],[1200,300]])rocks.push(p);
-for(let i=0;i<90;i++)drifts.push([seeded()*(W+600)-300,seeded()*(H+600)-200,.6+seeded()*1.8]);
-for(let i=0;i<12;i++)ridge.push([-200+i*200,-60-seeded()*120,3+seeded()*5]);
+for(let y=0;y<H+200;y+=170){const n=y<2650?3:1;for(let k=0;k<n;k++){trees.push([(n>1?120+k*230:120)+seeded()*130,y+seeded()*90,.8+seeded()*.5]);trees.push([W-(n>1?120+k*230:120)-seeded()*130,y+80+seeded()*90,.8+seeded()*.5])}}
+for(let x=200;x<W;x+=270)trees.push([x+seeded()*90,H+40+seeded()*120,.8+seeded()*.4]);
+for(const p of [[760,2750],[2250,2760],[800,3560],[2200,3540],[760,2150],[2240,1950],[760,1450],[2250,900],[560,3150],[2440,3200]])rocks.push(p);
+for(let i=0;i<150;i++){const x=seeded()*(W+400)-200,y=seeded()*(H+400)-200;if(!(x>880&&x<2120&&y<2620))drifts.push([x,y,.6+seeded()*1.8])}
+for(let i=0;i<17;i++)ridge.push([-200+i*210,-160-seeded()*120,3+seeded()*5]);
 const near=(x,y,r)=>Math.abs(x-cam.x)<(r||1300)&&y-cam.y<900&&cam.y-y<1700;
 
 function heading(o,fallback){ // yürüdüğü yöne döner
@@ -205,13 +205,20 @@ function heading(o,fallback){ // yürüdüğü yöne döner
   if(want!==undefined){const d=Math.atan2(Math.sin(want-o.ang),Math.cos(want-o.ang));o.ang+=d*.3}
   return go;
 }
-function fenceDraw(Y,gates){
-  const v=[[Y.x,Y.y-Y.b],[Y.x+Y.a,Y.y],[Y.x,Y.y+Y.b],[Y.x-Y.a,Y.y]];
-  for(let e=0;e<4;e++){const a=v[e],b=v[(e+1)%4],n=8,len=Math.hypot(b[0]-a[0],b[1]-a[1])/n,ang=Math.atan2(b[0]-a[0],b[1]-a[1]);
+function fenceDraw(Y,gates){ // kare avlu çiti
+  const v=[[Y.x-Y.a,Y.y-Y.b],[Y.x+Y.a,Y.y-Y.b],[Y.x+Y.a,Y.y+Y.b],[Y.x-Y.a,Y.y+Y.b]];
+  for(let e=0;e<4;e++){const a=v[e],b=v[(e+1)%4],total=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.round(total/120),len=total/n,ang=Math.atan2(b[0]-a[0],b[1]-a[1]);
     for(let i=0;i<n;i++){const x=a[0]+(b[0]-a[0])*(i+.5)/n,y=a[1]+(b[1]-a[1])*(i+.5)/n;
       if(!near(x,y)||gates.some(g=>Math.hypot(g.x-x,g.y-y)<130))continue;
       at(x,y,ang,()=>{const L=len*U;push();move3(0,0,-L/2);fencePost();pop();push();move3(0,0,L/2);fencePost();pop();
         cube('#795039',0,.42,0,.12,.15,L);cube('#795039',0,.9,0,.12,.15,L)})}}
+}
+function towerModel(i){
+  blob(1.3);for(const x of [-.6,.6])for(const z of [-.6,.6])cube('#795039',x,1.3,z,.18,2.6,.18);
+  cube('#a8794e',0,2.65,0,1.8,.16,1.8);for(const z of [-.85,.85])cube('#8a6245',0,3,z,1.8,.14,.12);for(const x of [-.85,.85])cube('#8a6245',x,3,0,.12,.14,1.8);
+  push();move3(0,2.7,0);scl(.6);hunterModel({walk:0},'#8a3d3d','#b85a5a',false,0);pop();
+  for(const x of [-.75,.75])for(const z of [-.75,.75])cube('#795039',x,4,z,.1,2.6,.1);
+  cone('#b3424a',0,5.2,0,1.15,.8);cone('#eef4f7',0,5.65,0,.5,.38);
 }
 function stackDraw(o,n,back){at(o.x,o.y,o.ang,()=>{for(let i=0;i<Math.min(n,15);i++)meatModel(i%2?.03:-.03,1.05+i*.22,back)})}
 const PADCOL='#e8702a';
@@ -235,12 +242,13 @@ function draw(){
   for(const p of prints)cube('#b9cfe0',p.x*U,-.03,p.y*U,.22,.04,.3);
   // yol ve alan zemini
   if(S.phase>0){
-    for(const Y of [YARD1].concat(has('cashier')?[YARD2]:[]))for(let i=-6;i<=6;i++){const half=Y.a*(1-Math.abs(i)/6.6);cube('#d3dde6',Y.x*U,-.04,(Y.y+i*Y.b/6.6)*U,half*2*U,.04,Y.b/6.6*U*1.02)}
-    cube('#c9d3dc',GATE1.x*U,-.015,(GATE1.y+FIRE.y)/2*U,1.5,.03,(FIRE.y-GATE1.y+200)*U);
+    for(const Y of [YARD1].concat(has('cashier')?[YARD2]:[],has('bear')?[YARD3]:[]))cube('#d3dde6',Y.x*U,-.04,Y.y*U,Y.a*2*U,.04,Y.b*2*U);
+    cube('#c9d3dc',GATE1.x*U,-.015,(GATE1.y+FIRE.y)/2*U,1.5,.03,(FIRE.y-GATE1.y)*U);
   }
   if(S.phase>=2){
     if(!has('stall'))padDraw(STALL,S.paid.stall,PRICE.stall);
-    for(const nx of [nextPad(),extraPad()])if(nx)padDraw(nx[1],S.paid[nx[0]],PRICE[nx[0]]);
+    const nx=nextPad();if(nx)padDraw(nx[1],S.paid[nx[0]],PRICE[nx[0]]);
+    for(const p of extraPads())padDraw(p,p.paid,p.price);
   }
   if(has('belt'))for(const P of PATH.slice(0,has('stall2')?2:1))for(let i=1;i<P.length;i++){
     const a=P[i-1],b=P[i],len=dist(a,b)*U,ang=Math.atan2(b.x-a.x,b.y-a.y);
@@ -254,7 +262,9 @@ function draw(){
   if(S.phase===0||(S.phase>=1&&!has('stall')&&S.pile))at(FIRE.x-130,FIRE.y+70,0,()=>{for(let i=0;i<Math.min(20,S.pile);i++)meatModel((i%3)*.45-.45,.18+Math.floor(i/6)*.28,Math.floor((i%6)/3)*.4)});
   if(S.phase>0){
     fenceDraw(YARD1,[GATE1,GATE2]);
-    if(!has('cashier'))at(GATE2.x,GATE2.y,0,gate);else fenceDraw(YARD2,[GATE2]);
+    if(!has('cashier'))at(GATE2.x,GATE2.y,0,gate);else fenceDraw(YARD2,[GATE2,GATE3]);
+    if(has('cashier')){if(!has('bear'))at(GATE3.x,GATE3.y,0,gate);else fenceDraw(YARD3,[GATE3])}
+    TOWERS.forEach((t,i)=>{if(S.towers[i]&&near(t.x,t.y))at(t.x,t.y,0,()=>towerModel(i))});
   }
   for(const [s,key,cash,open] of [[STALL,'stock','cash',has('stall')],[STALL2,'stock2','cash2',has('stall2')]]){
     if(!open)continue;
@@ -269,7 +279,7 @@ function draw(){
   // canlılar
   for(const w of wolves){const go=heading(w);if(!near(w.x,w.y))continue;flash=w.hit>0;at(w.x,w.y,w.ang,()=>w.type==='ayi'?bearModel(w,go):wolfModel(w,go));flash=false}
   for(const c of customers){const go=heading(c,c.state===2?undefined:Math.PI);at(c.x,c.y,c.ang,()=>personModel(c,c.kind,go));c.still=!go}
-  hunters.forEach((h,i)=>{const [coat,light]=[['#2f6fb0','#5a96cf'],['#3a8a4f','#62b374'],['#d4a017','#f0c648']][i];
+  hunters.forEach((h,i)=>{const [coat,light]=[['#2f6fb0','#5a96cf'],['#3a8a4f','#62b374'],['#d4a017','#f0c648'],['#b3353f','#d96068']][i%4];
     const go=heading(h);at(h.x,h.y,h.ang,()=>hunterModel(h,coat,light,go,h.atk/.22));stackDraw(h,h.carry,-.66)});
   {const foe=hero.atk>0&&wolves.find(w=>dist(w,hero)<190);
     const movingNow=Math.hypot(stick.dx,stick.dy)>.15||keys.ArrowUp||keys.ArrowDown||keys.ArrowLeft||keys.ArrowRight;
@@ -277,7 +287,9 @@ function draw(){
     if(foe)hero.ang=Math.atan2(foe.x-hero.x,foe.y-hero.y);
     flash=hero.hurt>0;at(hero.x,hero.y,hero.ang,()=>hunterModel(hero,'#e8641e','#f28a3c',movingNow,hero.atk/.22));flash=false;
     stackDraw(hero,S.carry,-.66)}
-  for(const f of flies){const t=f.t,x=f.a.x+(f.b.x-f.a.x)*t,y=f.a.y+(f.b.y-f.a.y)*t;meatModel(x*U,1.2+Math.sin(t*Math.PI)*1.6,y*U)}
+  for(const f of flies){const t=f.t,x=f.a.x+(f.b.x-f.a.x)*t,y=f.a.y+(f.b.y-f.a.y)*t;
+    if(f.arrow)at(x,y,Math.atan2(f.b.x-f.a.x,f.b.y-f.a.y),()=>{cube('#5b3a26',0,f.h*(1-t)+.8*t,0,.07,.07,.9);cube('#dfe6ee',0,f.h*(1-t)+.8*t,.5,.16,.1,.2)});
+    else meatModel(x*U,1.2+Math.sin(t*Math.PI)*1.6,y*U)}
   for(const p of parts)ball(p.color.length===4?'#ffffff':p.color,p.x*U,.8,p.y*U,.1,undefined,undefined,1,.7);
 
   // ---------- ekran üstü yazılar ----------
@@ -285,7 +297,7 @@ function draw(){
   ctx.fillStyle='rgba(255,255,255,.85)';
   for(let i=0;i<60;i++){const x=(i*137.5+Math.sin(T+i)*18+T*8)%VW,y=(i*89+T*(22+i%5*7))%VH;ctx.beginPath();ctx.arc(x,y,1+i%3*.7,0,7);ctx.fill()}
   const padText=(p,label,have,need,unit)=>{badge(p.x,p.y,1.1,label,'#1b2a44');badge(p.x,p.y,.2,unit+' '+(need-have),'#c2571a')};
-  if(S.phase>=2){if(!has('stall'))padText(STALL,'Tezgâh',S.paid.stall,PRICE.stall,'🥩');for(const nx of [nextPad(),extraPad()])if(nx)padText(nx[1],nx[2],S.paid[nx[0]],PRICE[nx[0]],'💰')}
+  if(S.phase>=2){if(!has('stall'))padText(STALL,'Tezgâh',S.paid.stall,PRICE.stall,'🥩');const nx=nextPad();if(nx)padText(nx[1],nx[2],S.paid[nx[0]],PRICE[nx[0]],'💰');for(const p of extraPads())padText(p,p.label,p.paid,p.price,'💰')}
   if(S.phase===0&&S.pile)badge(FIRE.x-130,FIRE.y+110,0,S.pile+'/20');
   for(const [s,key,cash,open] of [[STALL,'stock','cash',has('stall')],[STALL2,'stock2','cash2',has('stall2')]]){
     if(!open)continue;badge(s.x,s.y,4.3,'🥩 '+S[key]);if(S[cash]>0){const c=cashAt(s);badge(c.x,c.y+50,0,'💰 '+S[cash])}}
