@@ -8,7 +8,7 @@ const YARD1={x:900,y:1650,a:750,b:420}, YARD2={x:900,y:810,a:750,b:420};
 const GATE1={x:900,y:2070}, GATE2={x:900,y:1230};
 const STALL={x:560,y:1640}, STALL2={x:1240,y:860}, DEPOT={x:560,y:860}, HIRE={x:1200,y:1660};
 const BELT={x:900,y:990}, CASHIER={x:900,y:720}, BEAR={x:900,y:510};
-const PRICE={stall:15,hunter:300,depot:400,stall2:500,belt:600,cashier:700,bear:900}, MEATPRICE=10, STALLMAX=40;
+const PRICE={stall:15,hunter:300,depot:400,stall2:500,belt:600,cashier:700,bear:900}, MEATPRICE=10;
 
 const KEY='snowwar.kayit';
 const fresh=()=>({phase:0,pile:0,money:0,carry:0,paid:{stall:0,hunter:0,depot:0,stall2:0,belt:0,cashier:0,bear:0},up:{weapon:1,cap:1,speed:1,belt:1},stock:0,stock2:0,store:0,cash:0,cash2:0,time:Date.now()});
@@ -146,7 +146,7 @@ function pay(key,at,dt){
   payT-=dt;if(payT>0)return;payT=.05;
   if(key==='stall'){
     if(!S.carry)return;S.carry--;S.paid.stall++;fly(hero,at);ses('sell');
-    if(has('stall')){ses('up');S.stock=Math.min(STALLMAX,S.pile);S.pile=0;say(at.x,at.y-200,'Tezgâh açıldı!');save()}
+    if(has('stall')){ses('up');S.stock+=S.pile;S.pile=0;say(at.x,at.y-200,'Tezgâh açıldı!');save()}
   }else{
     const v=Math.min(10,S.money,PRICE[key]-S.paid[key]);if(!v)return;S.money-=v;S.paid[key]+=v;ses('money');
     if(has(key)){say(at.x,at.y-200,{hunter:'Avcı işe başladı! Yeni alan açıldı',depot:'Depo açıldı!',stall2:'İkinci tezgâh açıldı!',belt:'Bant çalışıyor!',cashier:'Kasiyerler işe başladı!',bear:'Kutup ayıları geldi!'}[key]);ses('up');burst(at.x,at.y-60,'#fbbf24',26);save()}
@@ -162,7 +162,7 @@ function deliver(dt){
   if(S.phase===1){if(inside(YARD1,hero)&&hero.y<GATE1.y-60){S.phase=2;save()}return}
   if(!has('stall')){pay('stall',STALL,dt);return}
   for(const [at,key,open] of [[STALL,'stock',true],[STALL2,'stock2',has('stall2')],[DEPOT,'store',has('depot')]]){
-    if(open&&S.carry&&dist(hero,at)<170&&act<=0&&(key==='store'||S[key]<STALLMAX)){act=.07;S.carry--;S[key]++;fly(hero,at);ses('sell')}
+    if(open&&S.carry&&dist(hero,at)<170&&act<=0){act=.07;S.carry--;S[key]++;fly(hero,at);ses('sell')}
   }
   const nx=nextPad();if(nx)pay(nx[0],nx[1],dt);
   for(const [at,key] of [[STALL,'cash'],[STALL2,'cash2']]){
@@ -207,7 +207,7 @@ function workers(dt){
   if(has('belt')){
     if(beltT<=0){beltT=Math.max(.25,1-.15*(S.up.belt-1));
       for(const [n,key,open] of [[0,'stock',true],[1,'stock2',has('stall2')]])
-        if(open&&S.store>0&&S[key]+belt.filter(b=>b.n===n).length<30){S.store--;belt.push({n,t:0})}}
+        if(open&&S.store>0){S.store--;belt.push({n,t:0})}}
     for(const b of belt){const P=PATH[b.n],len=P.slice(1).reduce((a,p,i)=>a+dist(p,P[i]),0);b.t+=dt*(150+60*(S.up.belt-1))/len;
       if(b.t>=1)S[b.n?'stock2':'stock']++}
     belt=belt.filter(b=>b.t<1);
@@ -229,13 +229,10 @@ function workers(dt){
       if(d){if(walkTo(h,d,190,dt)||dist(h,d)<50){drops.splice(drops.indexOf(d),1);h.carry=Math.min(15,h.carry+1)}}
       else if(w){if(dist(h,w)>100)walkTo(h,w,190,dt);else if(h.cool<=0){h.cool=.8;h.atk=.22;w.hp--;w.hit=.15;if(w.hp<=0)killWolf(w)}}
     }else{
-      const dest=has('depot')&&S.stock>=10?DEPOT:STALL;
-      if(walkTo(h,{x:dest.x+60,y:dest.y+90},190,dt)){
-        // tezgâha sığmayan et kaybolmaz, avcı yer açılmasını bekler
-        const n=dest===DEPOT?h.carry:Math.min(h.carry,STALLMAX-S.stock);
-        if(n>0){if(dest===DEPOT)S.store+=n;else S.stock+=n;h.carry-=n;fly(h,dest)}
-        if(!h.carry)h.state=0;
-      }
+      // bant varsa depoya bırakır (bant taşır), yoksa eti az olan tezgâha
+      const key=has('belt')?'store':has('stall2')&&S.stock2<S.stock?'stock2':'stock';
+      const dest={store:DEPOT,stock:STALL,stock2:STALL2}[key];
+      if(walkTo(h,{x:dest.x+60,y:dest.y+90},190,dt)){S[key]+=h.carry;fly(h,dest);h.carry=0;h.state=0}
     }
   }
 }
@@ -290,7 +287,7 @@ $('upBtn').onclick=()=>{paused=true;upgrades();$('up').classList.add('on')};
 $('upClose').onclick=()=>{paused=false;$('up').classList.remove('on')};
 const soundText=()=>$('sound').textContent=muted?'🔇 Ses kapalı':'🔊 Ses açık';
 $('sound').onclick=()=>{muted=!muted;sesAc();try{localStorage.setItem('snowwar.ses',muted?'0':'1')}catch(e){}soundText()};soundText();
-const NEWSKEY='snowwar.yenilik6';
+const NEWSKEY='snowwar.yenilik7';
 let seen=null;try{seen=localStorage.getItem(NEWSKEY)}catch(e){}
 function showNews(){paused=true;$('menu').classList.remove('on');$('news').classList.add('on')}
 $('newsOk').onclick=()=>{$('news').classList.remove('on');paused=false;try{localStorage.setItem(NEWSKEY,'1')}catch(e){}};
