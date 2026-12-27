@@ -240,7 +240,7 @@ function draw(){
   }
   if(S.phase>=2){
     if(!has('stall'))padDraw(STALL,S.paid.stall,PRICE.stall);
-    const nx=nextPad();if(nx)padDraw(nx[1],S.paid[nx[0]],PRICE[nx[0]]);
+    for(const nx of [nextPad(),extraPad()])if(nx)padDraw(nx[1],S.paid[nx[0]],PRICE[nx[0]]);
   }
   if(has('belt'))for(const P of PATH.slice(0,has('stall2')?2:1))for(let i=1;i<P.length;i++){
     const a=P[i-1],b=P[i],len=dist(a,b)*U,ang=Math.atan2(b.x-a.x,b.y-a.y);
@@ -269,7 +269,8 @@ function draw(){
   // canlılar
   for(const w of wolves){const go=heading(w);if(!near(w.x,w.y))continue;flash=w.hit>0;at(w.x,w.y,w.ang,()=>w.type==='ayi'?bearModel(w,go):wolfModel(w,go));flash=false}
   for(const c of customers){const go=heading(c,c.state===2?undefined:Math.PI);at(c.x,c.y,c.ang,()=>personModel(c,c.kind,go));c.still=!go}
-  if(hunter){const go=heading(hunter);at(hunter.x,hunter.y,hunter.ang,()=>hunterModel(hunter,'#2f6fb0','#5a96cf',go,hunter.atk/.22));stackDraw(hunter,hunter.carry,-.66)}
+  hunters.forEach((h,i)=>{const [coat,light]=[['#2f6fb0','#5a96cf'],['#3a8a4f','#62b374'],['#d4a017','#f0c648']][i];
+    const go=heading(h);at(h.x,h.y,h.ang,()=>hunterModel(h,coat,light,go,h.atk/.22));stackDraw(h,h.carry,-.66)});
   {const foe=hero.atk>0&&wolves.find(w=>dist(w,hero)<190);
     const movingNow=Math.hypot(stick.dx,stick.dy)>.15||keys.ArrowUp||keys.ArrowDown||keys.ArrowLeft||keys.ArrowRight;
     heading(hero,foe?Math.atan2(foe.x-hero.x,foe.y-hero.y):undefined);
@@ -284,7 +285,7 @@ function draw(){
   ctx.fillStyle='rgba(255,255,255,.85)';
   for(let i=0;i<60;i++){const x=(i*137.5+Math.sin(T+i)*18+T*8)%VW,y=(i*89+T*(22+i%5*7))%VH;ctx.beginPath();ctx.arc(x,y,1+i%3*.7,0,7);ctx.fill()}
   const padText=(p,label,have,need,unit)=>{badge(p.x,p.y,1.1,label,'#1b2a44');badge(p.x,p.y,.2,unit+' '+(need-have),'#c2571a')};
-  if(S.phase>=2){if(!has('stall'))padText(STALL,'Tezgâh',S.paid.stall,PRICE.stall,'🥩');const nx=nextPad();if(nx)padText(nx[1],nx[2],S.paid[nx[0]],PRICE[nx[0]],'💰')}
+  if(S.phase>=2){if(!has('stall'))padText(STALL,'Tezgâh',S.paid.stall,PRICE.stall,'🥩');for(const nx of [nextPad(),extraPad()])if(nx)padText(nx[1],nx[2],S.paid[nx[0]],PRICE[nx[0]],'💰')}
   if(S.phase===0&&S.pile)badge(FIRE.x-130,FIRE.y+110,0,S.pile+'/20');
   for(const [s,key,cash,open] of [[STALL,'stock','cash',has('stall')],[STALL2,'stock2','cash2',has('stall2')]]){
     if(!open)continue;badge(s.x,s.y,4.3,'🥩 '+S[key]);if(S[cash]>0){const c=cashAt(s);badge(c.x,c.y+50,0,'💰 '+S[cash])}}
