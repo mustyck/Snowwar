@@ -8,7 +8,7 @@ const SKY=[.73,.84,.91];
 
 const VS=`attribute vec3 p,n;uniform mat4 vp,m;varying vec3 vn,vw;
 void main(){vec4 w=m*vec4(p,1.);vw=w.xyz;vec3 a=m[0].xyz,b=m[1].xyz,d=m[2].xyz;vn=mat3(a/dot(a,a),b/dot(b,b),d/dot(d,d))*n;gl_Position=vp*w;}`;
-const FS=`precision mediump float;varying vec3 vn,vw;uniform vec3 c,sky,ring;uniform vec2 mid;uniform vec4 open0,open1,open2,open3;uniform float alpha,glow;
+const FS=`precision mediump float;varying vec3 vn,vw;uniform vec3 c,sky,ring;uniform vec2 mid;uniform vec4 open0,open1,open2,open3,open4;uniform float alpha,glow;
 float far(vec4 r){return length(max(abs(vw.xz-r.xy)-r.zw,0.));}
 void main(){vec3 n=normalize(vn);
  float sun=max(dot(n,normalize(vec3(-.45,.8,.4))),0.),h=n.y*.5+.5;
@@ -16,13 +16,13 @@ void main(){vec3 n=normalize(vn);
  col=mix(col,c,glow);
  float f=smoothstep(14.,30.,distance(vw.xz,mid))*.55;
  if(ring.z>0.)f=max(f,smoothstep(ring.z*.78,ring.z+.8,distance(vw.xz,ring.xy)));
- if(ring.z<=0.){float d=min(min(far(open0),far(open1)),min(far(open2),far(open3)));f=max(f,smoothstep(.3,2.8,d));}
+ if(ring.z<=0.){float d=min(min(min(far(open0),far(open1)),min(far(open2),far(open3))),far(open4));f=max(f,smoothstep(.3,2.8,d));}
  gl_FragColor=vec4(mix(col,sky,f),alpha);}`;
 const prog=gl.createProgram();
 for(const [t,s] of [[gl.VERTEX_SHADER,VS],[gl.FRAGMENT_SHADER,FS]]){const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);
   if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(o));gl.attachShader(prog,o)}
 gl.linkProgram(prog);gl.useProgram(prog);
-const LOC={};for(const k of ['vp','m','c','sky','ring','mid','open0','open1','open2','open3','alpha','glow'])LOC[k]=gl.getUniformLocation(prog,k);
+const LOC={};for(const k of ['vp','m','c','sky','ring','mid','open0','open1','open2','open3','open4','alpha','glow'])LOC[k]=gl.getUniformLocation(prog,k);
 const AP=gl.getAttribLocation(prog,'p'),AN=gl.getAttribLocation(prog,'n');
 gl.enableVertexAttribArray(AP);gl.enableVertexAttribArray(AN);
 
@@ -134,6 +134,21 @@ function ursus(o,moving){
   push();move3(0,1.82,1.3);
   ball('#f4f2ea',0,0,0,.52,.48,.5);ball('#e4e1d6',0,-.14,.42,.27,.22,.32);ball('#24252a',0,-.07,.73,.1);
   for(const k of [-1,1]){ball('#e4e1d6',k*.35,.4,-.05,.17);ball('#24252a',k*.2,.11,.44,.06)}
+  pop();
+}
+function bigCat(o,moving){
+  const lion=o.type==='aslan',body=lion?'#d9a54a':'#e8761f',belly=lion?'#f2dca8':'#f7eee0',s=moving?Math.sin(o.walk*.8):0;
+  blob(1.15);push();scl(1.15);
+  for(const [x,z,k] of [[-.36,.55,1],[.36,.55,-1],[-.36,-.55,-1],[.36,-.55,1]]){push();move3(x,.75,z);rx(k*s*.6);limb(body,.65,.17);ball(belly,0,-.7,.07,.17,.1,.21);pop()}
+  ball(body,0,1.02,-.05,.52,.48,.95);ball(belly,0,.86,.1,.4,.32,.7);
+  if(!lion)for(let i=0;i<5;i++)cube('#2b2320',0,1.12,-.75+i*.33,1.02-Math.abs(i-2)*.09,.62,.09);
+  push();move3(0,1.42,.92);
+  if(lion){ball('#8a5226',0,0,-.1,.62,.62,.42);ball('#a3662f',0,-.2,-.02,.46,.46,.36)}
+  ball(body,0,0,.1,.38,.36,.34);ball(belly,0,-.1,.38,.2,.16,.2);ball('#24252a',0,-.02,.57,.07);
+  for(const k of [-1,1]){ball(body,k*.27,.32,.02,.13);ball('#24252a',k*.15,.08,.41,.055)}
+  if(!lion)for(const k of [-1,1]){cube('#2b2320',k*.3,.02,.3,.18,.05,.1);cube('#2b2320',k*.1,.27,.35,.05,.18,.08)}
+  pop();
+  push();move3(0,1.15,-.95);rx(-1.9+s*.2);cyl(body,0,0,0,.08,.85);ball(lion?'#8a5226':'#2b2320',0,.9,0,.13);pop();
   pop();
 }
 function meatModel(x,y,z){push();move3(x,y,z);ball('#a83e43',0,0,0,.3,.17,.2);ball('#f0d8cf',.24,.03,0,.09);pop()}
@@ -316,7 +331,8 @@ function draw(){
     rectU(LOC.open0,rect(L-60,T0-90,R0+90,B+60));
     rectU(LOC.open1,rect(fishStory()?SHORE-60:SOUTHX,B,right,bot));
     rectU(LOC.open2,fishStory()?rect(DOCK.x0-150,F.y-F.b,L,bot):null);
-    rectU(LOC.open3,bearOpen()?rect(SHORE,FOREST.ayi.y-FOREST.ayi.b-100,right,T0):null); }
+    rectU(LOC.open3,bearOpen()?rect(SHORE,FOREST.ayi.y-FOREST.ayi.b-100,right,T0):null);
+    const E=FOREST.east;rectU(LOC.open4,eastOpen()?rect(R0,E.y-E.b-80,E.x+E.a+80,E.y+E.b+80):null); }
   // zemin, göl, yollar
   box('#dcebf3',(SHORE+W+600)/2,H/2,W+600-SHORE,H+1200,-.6,1.1);
   box('#4f93ad',SHORE-1500,H/2,3000,H+1200,-.55,1.05);
@@ -358,13 +374,13 @@ function draw(){
     const s=STALL,half=stallHalf();
     at(s.x,s.y,0,()=>{stallModel(half,'#b3424a');if(isMarket())marketModel(half);const cols=Math.floor(half*2*U/.6);let k=0;
       for(const g of openGoods()){const n=Math.min(cols,ready(g)?S.stock[g]:S.setup[g]),item=g==='fish'?fishModel:meatModel;
-        for(let i=0;i<n;i++){push();move3(-half*U+.35+(i%cols)*.6,1.38,k*.38-.25);if(g==='bear')scl(1.3);item(0,0,0);pop()}k++}});
+        for(let i=0;i<n;i++){push();move3(-half*U+.35+(i%cols)*.6,1.38,k*.27-.3);if(g==='bear'||g==='wild')scl(1.25);item(0,0,0);pop()}k++}});
     for(let i=0;i<S.clerks;i++)person({x:s.x+(i-(S.clerks-1)/2)*80,y:s.y-60},'kasiyer');
     if(stallOpen()&&!S.clerks){const p=sellSpot();gl.depthMask(false);at(p.x,p.y,0,()=>cyl(manning()?'#3fa866':'#e8702a',0,.02,0,1.1,.03));gl.depthMask(true)}
   }
   for(const d of drops)if(near(d.x,d.y)){const j=d.t<.35?Math.sin(d.t/.35*Math.PI)*.6:0;at(d.x,d.y,d.x,()=>{blob(.3);meatModel(0,.2+j,0)})}
   // canlılar
-  for(const w of wolves){const go=heading(w);if(!near(w.x,w.y))continue;flash=w.hit>0;at(w.x,w.y,w.ang,()=>{if(w.type==='ayi'){scl(.9);ursus(w,go)}else wolfModel(w,go)});flash=false}
+  for(const w of wolves){const go=heading(w);if(!near(w.x,w.y))continue;flash=w.hit>0;at(w.x,w.y,w.ang,()=>{if(w.type==='ayi'){scl(.9);ursus(w,go)}else if(w.type==='kaplan'||w.type==='aslan')bigCat(w,go);else wolfModel(w,go)});flash=false}
   for(const c of customers){const go=heading(c,c.state===2?undefined:Math.PI);if(near(c.x,c.y))at(c.x,c.y,c.ang,()=>personModel(c,c.kind,go))}
   for(const h of hunters){
     const fisher=h.job==='fish',go=heading(h,fisher&&h.t>0?-Math.PI/2:undefined);
@@ -381,7 +397,7 @@ function draw(){
     heading(hero,foe?Math.atan2(foe.x-hero.x,foe.y-hero.y):undefined);
     if(foe)hero.ang=Math.atan2(foe.x-hero.x,foe.y-hero.y);
     flash=hero.hurt>0;at(hero.x,hero.y,hero.ang,()=>hunterModel(hero,'#e8641e','#f28a3c',movingNow,hero.atk/.22));flash=false;
-    stackDraw(hero,S.meat+S.bear,-.66,meatModel);stackDraw(hero,S.fish,-1.1,fishModel)}
+    stackDraw(hero,S.meat+S.bear+S.wild,-.66,meatModel);stackDraw(hero,S.fish,-1.1,fishModel)}
   for(const f of flies){const t=f.t,x=f.a.x+(f.b.x-f.a.x)*t,y=f.a.y+(f.b.y-f.a.y)*t;
     if(f.arrow)at(x,y,Math.atan2(f.b.x-f.a.x,f.b.y-f.a.y),()=>{cube('#5b3a26',0,3.4*(1-t)+.8*t,0,.07,.07,.9);cube('#dfe6ee',0,3.4*(1-t)+.8*t,.5,.16,.1,.2)});
     else if(f.k==='stone')shape('rock','#9daab6',x*U,1.2+Math.sin(t*Math.PI)*1.6,y*U,.22,.2,.22);
@@ -412,7 +428,7 @@ function draw(){
     }
   }
   if(hero.fishing>0){const p=proj(hero.x,hero.y,3.2);ctx.fillStyle='#1b2a44';ctx.fillRect(p.x-23,p.y-4,46,7);ctx.fillStyle='#38bdf8';ctx.fillRect(p.x-22,p.y-3,44*hero.fishing/1.2,5)}
-  for(const w of wolves)if(w.hp<w.max&&near(w.x,w.y)){const p=proj(w.x,w.y,w.type==='ayi'?2.9:2.1);ctx.fillStyle='#1b2a44';ctx.fillRect(p.x-23,p.y-4,46,7);ctx.fillStyle='#e5484d';ctx.fillRect(p.x-22,p.y-3,44*Math.max(0,w.hp)/w.max,5)}
+  for(const w of wolves)if(w.hp<w.max&&near(w.x,w.y)){const p=proj(w.x,w.y,w.type==='ayi'?2.9:w.type==='kaplan'||w.type==='aslan'?2.6:2.1);ctx.fillStyle='#1b2a44';ctx.fillRect(p.x-23,p.y-4,46,7);ctx.fillStyle='#e5484d';ctx.fillRect(p.x-22,p.y-3,44*Math.max(0,w.hp)/w.max,5)}
   for(const c of customers)if(c.state!==2&&c.front&&close(c))badge(c.x,c.y,3,INFO[c.good].icon+'×'+c.want);
   for(const t of texts)badge(t.x,t.y,3.2+(1.6-t.life),t.t);
   const goal=goalPoint();
