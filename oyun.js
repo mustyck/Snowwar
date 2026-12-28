@@ -30,6 +30,7 @@ const fresh=()=>({phase:0,given:0,trade:0,tgiven:0,wood:0,money:0,meat:0,fish:0,
   up:{weapon:1,cap:1,speed:1},wolves:0,bears:0,task:0,from:0,time:Date.now()});
 let S=fresh();
 try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.setup&&d.crew)S=Object.assign(fresh(),d)}catch(e){}
+for(const r in S.cash){S.money+=S.cash[r];S.cash[r]=0} // eski kayıtta tezgâh önünde kalan para
 let resetting=false;
 function save(){if(resetting)return;S.time=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 
@@ -264,7 +265,7 @@ function market(dt){
       const there=walkTo(c,queuePos(r,i),150,dt);
       c.front=there&&i<servers;
       if(c.front){c.back=true;c.wait+=dt;
-        if(c.wait>1&&S.stock[r]>0){const q=Math.min(c.want,S.stock[r]),g=q*price(r);S.stock[r]-=q;S.sold[r]+=q;S.cash[r]+=g;gain(q);fly(STALL[r],c,INFO[r].good);c.state=2;ses('sell');say(c.x,c.y-190,'+'+g)}}
+        if(c.wait>1&&S.stock[r]>0){const q=Math.min(c.want,S.stock[r]),g=q*price(r);S.stock[r]-=q;S.sold[r]+=q;S.money+=g;ses('money');gain(q);fly(STALL[r],c,INFO[r].good);c.state=2;ses('sell');say(c.x,c.y-190,'+'+g)}}
     });
   }
   for(const c of customers){
@@ -463,7 +464,7 @@ $('upBtn').onclick=()=>{paused=true;upgrades();$('up').classList.add('on')};
 $('upClose').onclick=()=>{paused=false;$('up').classList.remove('on')};
 const soundText=()=>$('sound').textContent=muted?'🔇 Ses kapalı':'🔊 Ses açık';
 $('sound').onclick=()=>{muted=!muted;sesAc();try{localStorage.setItem('snowwar.ses',muted?'0':'1')}catch(e){}soundText()};soundText();
-const NEWSKEY='snowwar.yenilik15';
+const NEWSKEY='snowwar.yenilik16';
 let seen=null;try{seen=localStorage.getItem(NEWSKEY)}catch(e){}
 function showNews(){paused=true;$('menu').classList.remove('on');$('news').classList.add('on')}
 $('newsOk').onclick=()=>{$('news').classList.remove('on');paused=false;try{localStorage.setItem(NEWSKEY,'1')}catch(e){}};

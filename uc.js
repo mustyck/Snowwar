@@ -355,7 +355,6 @@ function draw(){
   const close=(p,d)=>dist(p,hero)<(d||450);
   if(S.phase===1&&S.keeper>0&&close(KEEPER,700)){mark(KEEPER.x,KEEPER.y,S.keeper===1?'!':'?','#e8702a');badge(KEEPER.x,KEEPER.y,.1,'Muhtar')}
   for(const r of R){
-    if(S.phase>=2&&!reach(r)){const g=r==='balik'?GATES.ana.w:GATES.ana.e;if(r!=='ana'&&close(g,600))badge(g.x,g.y,3.6,'🔒 '+INFO[r].ad+' · Seviye '+NEED[r],'#1b2a44')}
     const c=chiefAt(r);if(reach(r)&&close(c,600)){badge(c.x,c.y,3.1,'Muhtar');
       if(r==='ana'&&((S.trade===0&&S.level>=NEED.balik)||S.trade===2))mark(c.x+60,c.y,'!','#e8702a')}
     if(!open(r))continue;const s=STALL[r];
