@@ -1,81 +1,84 @@
 'use strict';
 const $=id=>document.getElementById(id), cv=$('c'), ctx=cv.getContext('2d');
 
-// Dünya: ortada ana köy, solda balıkçı köyü, sağda ayı köyü (a,b: yarı en, yarı boy)
+// Dünya: tek köy; batıda göl ve iskele, kuzeyde ayı vadisi, güneyde ilk kamp ateşi
 const W=9600,H=7600;
-const V={ana:{x:5000,y:4700,a:650,b:650},balik:{x:2300,y:4700,a:650,b:650},ayi:{x:5000,y:2000,a:650,b:650}};
-const R=['ana','balik','ayi'];
-const NEED={ana:1,balik:10,ayi:15}, TOWERLV={ana:5,balik:15,ayi:20};
-const TRADE=20; // balıkçı köyüne götürülecek et
-const INFO={ana:{ad:'Ana köy',good:'meat',icon:'🥩',crew:'Kurt avcısı',price:8,hire:300,setup:15,color:'#b3424a'},
-  balik:{ad:'Balıkçı köyü',good:'fish',icon:'🐟',crew:'Balıkçı',price:13,hire:600,setup:10,color:'#3a78a8'},
-  ayi:{ad:'Ayı köyü',good:'bear',icon:'🍖',crew:'Ayı avcısı',price:30,hire:1200,setup:10,color:'#7a5a3a'}};
+const V={ana:{x:5000,y:4700,a:650,b:650}};
+const SHORE=3900; // gölün kıyısı
+const INFO={meat:{ad:'et',icon:'🥩',price:8,setup:15},fish:{ad:'balık',icon:'🐟',price:13,setup:10},bear:{ad:'ayı eti',icon:'🍖',price:30,setup:10}};
+const GOODS=['meat','fish','bear'];
 const FIRE={x:5000,y:6800};
-const FOREST={ana:{x:5000,y:4700,a:1350,b:1350},ayi:{x:5000,y:760,a:700,b:620}}; // ana: köyün dört yanı
-const DOCK={x0:1230,x1:1660,y:4700,h:100};
-const SPOTS=[[1270,-55],[1380,60],[1490,-55],[1290,60],[1400,-55],[1540,60]].map(([x,d])=>({x,y:DOCK.y+d}));
-// her köyde aynı düzen: ortada kuyu ve muhtar, sağ üstte tezgâh; dört yönde kapı
-const at_=(r,dx,dy)=>({x:V[r].x+dx,y:V[r].y+dy});
-const WELL={},CHIEF={},STALL={},FIREPIT={},GATES={};
-for(const r of R){const v=V[r];WELL[r]=at_(r,-40,-50);CHIEF[r]=at_(r,-190,20);STALL[r]=at_(r,330,-270);FIREPIT[r]=r==='balik'?at_(r,-80,100):at_(r,80,60);
-  GATES[r]={n:at_(r,0,-v.b),s:at_(r,0,v.b),w:at_(r,-v.a,0),e:at_(r,v.a,0)}}
-const KEEPER={x:V.ana.x+150,y:V.ana.y+V.ana.b+85}; // muhtar ilk başta köy girişinde bekler
-const corners=r=>[[-1,-1],[1,-1],[-1,1],[1,1]].map(([i,j])=>({x:V[r].x+i*(V[r].a-40),y:V[r].y+j*(V[r].b-40)}));
-const MAXCREW=5, MAXCLERK=4, MAXLEVEL=5;
+const FOREST={ana:{x:5000,y:4700,a:1350,b:1350},ayi:{x:5000,y:2750,a:750,b:600}};
+const DOCK={x0:3440,x1:SHORE,y:4700,h:100};
+const SPOTS=[[3480,-55],[3590,60],[3700,-55],[3500,60],[3610,-55],[3750,60],[3800,-55]].map(([x,d])=>({x,y:DOCK.y+d}));
+const WELL={x:4960,y:4650},CHIEF={x:4810,y:4720},STALL={x:5330,y:4430},FIREPIT={x:5080,y:4760};
+const HUT={x:5390,y:5040},HOUSES=[{x:5900,y:4350},{x:5900,y:5060}];
+const GROVE={x:5650,y:5800},LOST={x:4010,y:5650},HOUSEW=20,HUTW=40,WOODMAX=40;
+const GATES={ana:{n:{x:5000,y:4050},s:{x:5000,y:5350},w:{x:4350,y:4700},e:{x:5650,y:4700}}};
+const SIDE={n:[0,-1],s:[0,1],w:[-1,0],e:[1,0]};
+const KEEPER={x:5150,y:5435}; // muhtar ilk başta köy girişinde bekler
+const corners=()=>[[-1,-1],[1,-1],[-1,1],[1,1]].map(([i,j])=>({x:V.ana.x+i*(V.ana.a-40),y:V.ana.y+j*(V.ana.b-40)}));
+const MAXCLERK=4, MINLV=2, MAXLEVEL=6;
 
-const KEY='snowwar.kayit6';
-const perVillage=f=>({ana:f(),balik:f(),ayi:f()});
-const fresh=()=>({phase:0,given:0,trade:0,tgiven:0,wood:0,money:0,meat:0,fish:0,bear:0,xp:0,level:1,keeper:0,kfrom:0,setup:perVillage(()=>0),clerks:perVillage(()=>0),
-  crew:perVillage(()=>[]),towers:perVillage(()=>0),stock:perVillage(()=>0),cash:perVillage(()=>0),sold:perVillage(()=>0),
-  up:{weapon:1,cap:1,speed:1},wolves:0,bears:0,task:0,from:0,time:Date.now()});
+const KEY='snowwar.kayit7';
+const goods=()=>({meat:0,fish:0,bear:0});
+const fresh=()=>({phase:0,given:0,wood:0,money:0,meat:0,fish:0,bear:0,xp:0,level:1,keeper:0,kfrom:0,setup:goods(),stock:goods(),sold:goods(),
+  clerks:0,crew:[],towers:0,house:[0,0],hut:0,friend:0,fx:LOST.x,fy:LOST.y,brought:0,talked:{},bfrom:0,ups:0,
+  wolves:0,bears:0,task:0,from:0,time:Date.now()});
 let S=fresh();
-try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.setup&&d.crew)S=Object.assign(fresh(),d)}catch(e){}
-for(const r in S.cash){S.money+=S.cash[r];S.cash[r]=0} // eski kayıtta tezgâh önünde kalan para
+try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.stock&&d.crew)S=Object.assign(fresh(),d)}catch(e){}
 let resetting=false;
 function save(){if(resetting)return;S.time=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 
 const rand=(a,b)=>a+Math.random()*(b-a), dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const inside=(Y,p,m=0)=>Math.abs(p.x-Y.x)<Y.a-m&&Math.abs(p.y-Y.y)<Y.b-m;
-const open=r=>S.phase>=2&&S.level>=NEED[r]&&(r!=='balik'||S.trade>=3);
-const reach=r=>r==='balik'?S.phase>=2&&S.trade>=1:open(r); // yolu açık mı
-const stallOpen=r=>open(r)&&S.setup[r]>=INFO[r].setup;
-const price=r=>INFO[r].price+S.towers[r];
-const stallHalf=r=>135+30*S.clerks[r];
-const sellSpot=r=>({x:STALL[r].x-stallHalf(r)-60,y:STALL[r].y+20});
-const cashAt=r=>({x:STALL[r].x-60,y:STALL[r].y+300});
+const ORDER=['meat','sell','hunter','clerk','lv5','talkFish','find','bring','fishStall','clerk2','talkHouse','house','hut','crew3','upg','tower','lv10','talkBear','bears','bearStall','clerk3'];
+const passed=id=>S.phase>=2&&S.task>ORDER.indexOf(id), reached=id=>S.phase>=2&&S.task>=ORDER.indexOf(id);
+const fishStory=()=>passed('talkFish'), dockOpen=()=>passed('bring'), expanded=()=>passed('talkHouse'), bearOpen=()=>passed('talkBear');
+const hutBuilt=()=>S.hut>=HUTW;
+const openGoods=()=>GOODS.filter(g=>g==='meat'?S.phase>=2:g==='fish'?dockOpen():bearOpen());
+const ready=g=>openGoods().includes(g)&&S.setup[g]>=INFO[g].setup;
+const stallOpen=()=>ready('meat');
+const maxClerk=()=>passed('bearStall')?MAXCLERK:passed('fishStall')?2:1;
+const maxCrew=()=>bearOpen()?12:dockOpen()?8:5;
+function applyGrowth(){ // evler için sur doğuya genişler
+  const big=expanded();V.ana.x=big?5250:5000;V.ana.a=big?900:650;GATES.ana.e.x=V.ana.x+V.ana.a;
+}
+const price=g=>INFO[g].price+S.towers;
+const stallHalf=()=>135+30*S.clerks+(dockOpen()?20:0)+(bearOpen()?20:0);
+const sellSpot=()=>({x:STALL.x-stallHalf()-60,y:STALL.y+20});
 const home=()=>S.phase>=2?{x:V.ana.x+40,y:V.ana.y+180}:{x:FIRE.x,y:FIRE.y+170};
-const chiefPos={...(S.phase>=2?CHIEF.ana:KEEPER),face:1,back:false,walk:0};
+const chiefPos={...(S.phase>=2?CHIEF:KEEPER),face:1,back:false,walk:0};
+const friend={x:S.fx,y:S.fy,face:1,back:false,walk:0};
 const hero={...home(),hp:100,face:1,back:false,walk:0,atk:0,cool:0,hurt:0,fishing:0};
-const manning=r=>dist(hero,sellSpot(r))<130;
+const manning=()=>dist(hero,sellSpot())<130;
+applyGrowth();
 let wolves=[],drops=[],customers=[],flies=[],texts=[],hunters=[],woods=[],stumps=[],T=0,reveal=S.phase>1||S.keeper>0?1:0,paused=true,tick=0,btick=0;
 const say=(x,y,t)=>texts.push({x,y,t,life:1.6});
 
-// ---------- Seviye ----------
-const xpNeed=l=>60+30*(l-1);
+// ---------- Seviye: can, çanta, hız, silah hepsi seviyeyle artar ----------
+const xpNeed=l=>40+20*(l-1);
+const maxHp=()=>100+10*(S.level-1), cap=()=>10+2*(S.level-1);
+const damage=()=>1+.18*(S.level-1), coolDown=()=>Math.max(.22,.45-.014*(S.level-1)), pace=()=>310+Math.min(150,7*(S.level-1));
+hero.hp=maxHp();
 function gain(n){
   S.xp+=n;
   while(S.xp>=xpNeed(S.level)){
-    S.xp-=xpNeed(S.level);S.level++;hero.hp=100;ses('up');say(hero.x,hero.y-260,'Seviye '+S.level+'!');burst(hero.x,hero.y-80,'#fbbf24',30);
-    if(S.level===NEED.balik)say(hero.x,hero.y-320,'Muhtar seni çağırıyor!');
-    if(S.level===NEED.ayi)say(hero.x,hero.y-320,INFO.ayi.ad+' açıldı!');
-    for(const r of R)if(S.level===TOWERLV[r])say(hero.x,hero.y-200,INFO[r].ad+' kuleleri muhtarda!');
+    S.xp-=xpNeed(S.level);S.level++;hero.hp=maxHp();ses('up');say(hero.x,hero.y-260,'Seviye '+S.level+'! Güçlendin');burst(hero.x,hero.y-80,'#fbbf24',30);
     save();
   }
 }
 
 // ---------- Duvarlar ve yollar ----------
-const usable=r=>(r==='ana'?S.phase>=2:reach(r))?['n','s','w','e']:[];
-function blocked(o,n){
-  for(const r of R)if(inside(V[r],o)!==inside(V[r],n)&&!usable(r).some(k=>dist(GATES[r][k],n)<120))return true;
-  return false;
-}
+const usable=()=>S.phase>=2?['n','s','w','e']:[];
+function blocked(o,n){return inside(V.ana,o)!==inside(V.ana,n)&&!usable().some(k=>dist(GATES.ana[k],n)<120)}
 const onDock=p=>p.x>=DOCK.x0&&p.x<=DOCK.x1+20&&Math.abs(p.y-DOCK.y)<DOCK.h;
 function canStand(p){
   if(S.phase===0)return dist(p,FIRE)<460&&dist(p,FIRE)>85;
-  if(p.x<V.balik.x-V.balik.a&&!onDock(p))return false; // göl
   const F=FOREST.ana;
-  if(p.x<(reach('balik')?DOCK.x0:F.x-F.a)||p.x>F.x+F.a)return false;
-  if(p.y<(open('ayi')?FOREST.ayi.y-FOREST.ayi.b:F.y-F.b)||p.y>FIRE.y+450)return false;
+  if(p.x<SHORE+20&&!(dockOpen()&&onDock(p)))return false; // göl
+  if(p.x>F.x+F.a)return false;
+  if(p.y<(bearOpen()?FOREST.ayi.y-FOREST.ayi.b:F.y-F.b)||p.y>FIRE.y+450)return false;
   if(S.phase===1&&(p.y<V.ana.y+V.ana.b+10||(S.keeper===0&&dist(p,FIRE)>720)))return false;
   return dist(p,FIRE)>85;
 }
@@ -101,23 +104,21 @@ function around(Y,from,to){
 }
 // arada duvar varsa önce uygun kapıya yürü
 function route(from,to){
-  const wx=V.balik.x-V.balik.a; // iskele yalnız balıkçı köyünün batı kapısına bağlı
+  const wx=SHORE+20; // iskeleye yalnız kıyıdaki ucundan girilir
   if(from.x<wx&&to.x>=wx)return Math.abs(from.y-DOCK.y)>40?{x:from.x,y:DOCK.y}:{x:wx+80,y:DOCK.y};
-  if(to.x<wx&&from.x>=wx&&!inside(V.balik,from))to={x:wx+80,y:DOCK.y};
+  if(to.x<wx&&from.x>=wx){
+    if(Math.abs(from.y-DOCK.y)<40&&from.x<wx+95)return {x:to.x,y:to.y}; // iskele ağzındayız
+    to={x:wx+60,y:DOCK.y};
+  }
+  const Y=V.ana,out=inside(Y,from);
   let w=to;
-  const r=R.find(r=>inside(V[r],from)!==inside(V[r],to)&&inside(V[r],from))||R.find(r=>inside(V[r],from)!==inside(V[r],to));
-  // balıkçı köyünün batı kapısına dışarıdan yalnız iskeleden girilir
-  const gs=r?usable(r).filter(k=>!(r==='balik'&&k==='w'&&!inside(V.balik,from)&&from.x>=wx)).map(k=>GATES[r][k]):[];
-  if(gs.length){
-    const out=inside(V[r],from); // çıkarken, hedefi köyün öbür yanında bırakan kapıyı seçme
-    const cost=g=>dist(from,g)+dist(g,to)+(out&&crosses(V[r],{x:g.x+Math.sign(g.x-V[r].x)*75,y:g.y+Math.sign(g.y-V[r].y)*75},to)?5000:0);
-    const G=gs.reduce((a,b)=>cost(a)<=cost(b)?a:b);
-    const side=G.x===V[r].x?{x:0,y:Math.sign(G.y-V[r].y)}:{x:Math.sign(G.x-V[r].x),y:0}, s=inside(V[r],from)?1:-1;
-    const near={x:G.x-side.x*s*75,y:G.y-side.y*s*75},far={x:G.x+side.x*s*75,y:G.y+side.y*s*75};
+  if(out!==inside(Y,to)&&usable().length){
+    const cost=k=>{const g=GATES.ana[k];return dist(from,g)+dist(g,to)+(out&&crosses(Y,{x:g.x+SIDE[k][0]*75,y:g.y+SIDE[k][1]*75},to)?5000:0)};
+    const k=usable().reduce((a,b)=>cost(a)<=cost(b)?a:b),G=GATES.ana[k],d=SIDE[k],s=out?1:-1;
+    const near={x:G.x-d[0]*s*75,y:G.y-d[1]*s*75},far={x:G.x+d[0]*s*75,y:G.y+d[1]*s*75};
     w=dist(from,near)>60&&dist(from,G)>100?near:far;
   }
-  const wall=R.find(k=>!inside(V[k],from)&&!inside(V[k],w)&&crosses(V[k],from,w));
-  return wall?around(V[wall],from,w):w;
+  return !inside(Y,from)&&!inside(Y,w)&&crosses(Y,from,w)?around(Y,from,w):w;
 }
 function walkTo(o,to,speed,dt){
   const w=route(o,to),d=dist(o,w);
@@ -130,7 +131,7 @@ function face(o,dx,dy){if(Math.abs(dx)>.2)o.face=dx>0?-1:1;if(Math.abs(dy)>.2)o.
 // ---------- Hayvanlar ----------
 const BEAST={gri:{hp:3,loot:2,bite:8,xp:4},beyaz:{hp:4,loot:3,bite:10,xp:6},siyah:{hp:7,loot:4,bite:14,xp:9},ayi:{hp:16,loot:4,bite:14,xp:18}};
 const wolfOk=(f,p)=>f==='ayi'?inside(FOREST.ayi,p,30):
-  !inside(V.ana,p,-60)&&(S.phase>=2?inside(FOREST.ana,p,30):dist(p,FIRE)<760&&dist(p,FIRE)>150&&p.y>V.ana.y+V.ana.b+150);
+  p.x>SHORE+60&&!inside(V.ana,p,-60)&&(S.phase>=2?inside(FOREST.ana,p,30):dist(p,FIRE)<760&&dist(p,FIRE)>150&&p.y>V.ana.y+V.ana.b+150);
 function spawn(f,type){
   const Y=FOREST[f];let p,n=0;
   do{
@@ -144,12 +145,10 @@ function kill(w){
   if(w.type==='ayi')S.bears++;else S.wolves++;
   for(let i=0;i<BEAST[w.type].loot;i++)drops.push({x:w.x+rand(-50,50),y:w.y+rand(-30,30),t:0,k:w.type==='ayi'?'bear':'meat'});
 }
-const cap=()=>10+5*(S.up.cap-1);
-const damage=()=>1+.5*(S.up.weapon-1)+.08*(S.level-1), coolDown=()=>Math.max(.22,.45-.03*(S.up.weapon-1)), pace=()=>310+28*(S.up.speed-1);
 let shake=0,parts=[];
 function burst(x,y,color,n){for(let i=0;i<n;i++){const a=rand(0,7),v=rand(80,260);parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-90,color,life:rand(.3,.55)})}}
 function fly(a,b,k){flies.push({a:{x:a.x,y:a.y-70},b:{x:b.x,y:b.y-50},t:0,k})}
-function newWood(){let p,n=0;do{const a=rand(0,6.28),d=rand(220,420);p={x:FIRE.x+Math.cos(a)*d,y:FIRE.y+Math.sin(a)*d,hp:3,hit:0};n++}while(n<60&&(dist(p,hero)<150||woods.some(w=>dist(w,p)<170)));woods.push(p)}
+function newWood(){const C=S.phase>=2?GROVE:FIRE;let p,n=0;do{const a=rand(0,6.28),d=S.phase>=2?rand(0,340):rand(220,420);p={x:C.x+Math.cos(a)*d,y:C.y+Math.sin(a)*d,hp:3,hit:0};n++}while(n<60&&(dist(p,hero)<150||woods.some(w=>dist(w,p)<170)));woods.push(p)}
 
 // Girdi: ekranda sürükle
 const stick={id:null,x:0,y:0,dx:0,dy:0},keys={};
@@ -172,9 +171,9 @@ function update(dt){
     hero.cool=coolDown();hero.atk=.22;target.hp-=damage();target.hit=.15;shake=7;ses('hit');burst(target.x,target.y-60,'#fff',5);say(target.x,target.y-150,'-'+Math.round(damage()*20));face(hero,target.x-hero.x,target.y-hero.y);
     if(target.hp<=0)kill(target);
   }
-  if(!wolves.some(w=>dist(w,hero)<260))hero.hp=Math.min(100,hero.hp+14*dt);
+  if(!wolves.some(w=>dist(w,hero)<260))hero.hp=Math.min(maxHp(),hero.hp+(10+2*S.level)*dt);
   // iskelede durunca balık tutulur
-  if(open('balik')&&m<=.15&&S.fish<cap()&&onDock(hero)&&hero.x<V.balik.x-V.balik.a){
+  if(dockOpen()&&m<=.15&&S.fish<cap()&&onDock(hero)&&hero.x<SHORE){
     hero.fishing+=dt;if(hero.fishing>1.2){hero.fishing=0;S.fish++;gain(2);ses('pick');say(hero.x,hero.y-190,'+1 🐟')}
   }else hero.fishing=0;
   // odun
@@ -189,11 +188,21 @@ function update(dt){
     if(S.wood>=10&&dist(hero,FIRE)<200){S.phase=1;S.keeper=0;S.kfrom=S.wolves;S.wood=0;ses('up');say(hero.x,hero.y-200,'Ateş yandı! Kurtlar geliyor');save()}
   }
   if(S.phase===1&&S.keeper===0&&S.wolves-S.kfrom>=HUNT){S.keeper=1;ses('up');say(hero.x,hero.y-220,'Uzakta bir köy var!');save()}
+  // köy açıldıktan sonra ev ve kulübe için odunluk
+  if(S.phase>=2){
+    if(woods.length<6)newWood();
+    for(const w of woods)w.hit=Math.max(0,w.hit-dt);
+    const t=S.wood<WOODMAX&&m<=.15&&!wolves.some(w=>dist(w,hero)<130)&&woods.find(w=>dist(w,hero)<125);
+    if(t&&hero.cool<=0){
+      hero.cool=.5;hero.atk=.22;t.hp--;t.hit=.2;shake=5;ses('hit');face(hero,t.x-hero.x,t.y-hero.y);burst(t.x,t.y-60,'#fff',7);
+      if(t.hp<=0){woods.splice(woods.indexOf(t),1);stumps.push(t);if(stumps.length>8)stumps.shift();S.wood=Math.min(WOODMAX,S.wood+4);fly(t,hero,'wood');ses('pick');say(t.x,t.y-150,'+4 🪵')}
+    }
+  }
   // kurtlar ve ayılar
   if(S.phase>=1){
     const wn=wolves.filter(w=>w.type!=='ayi').length,bn=wolves.length-wn;
-    tick-=dt;if(wn<(S.phase>=2?16:7)+2*S.crew.ana.length&&tick<=0){const q=Math.random();spawn('ana',S.phase>=2&&q<.1?'siyah':q<.25?'beyaz':'gri');tick=Math.max(.3,1.1-.12*S.crew.ana.length)}
-    btick-=dt;if(open('ayi')&&bn<3+S.crew.ayi.length&&btick<=0){spawn('ayi','ayi');btick=1.6}
+    tick-=dt;if(wn<(S.phase>=2?16:7)+S.crew.length&&tick<=0){const q=Math.random();spawn('ana',S.phase>=2&&q<.1?'siyah':q<.25?'beyaz':'gri');tick=Math.max(.3,1.1-.08*S.crew.length)}
+    btick-=dt;if(bearOpen()&&bn<4+S.crew.length/2&&btick<=0){spawn('ayi','ayi');btick=1.6}
   }
   for(const w of wolves){
     w.hit=Math.max(0,w.hit-dt);w.bite-=dt;
@@ -208,132 +217,164 @@ function update(dt){
     }
     if(chase&&d<105&&w.bite<=0){
       w.bite=1.4;hero.hp-=BEAST[w.type].bite;shake=10;hero.hurt=.3;
-      if(hero.hp<=0){hero.hp=100;Object.assign(hero,home());if(S.meat||S.bear)say(hero.x,hero.y-190,'Taşıdığın et gitti');S.meat=S.bear=0;w.to=null}
+      if(hero.hp<=0){hero.hp=maxHp();Object.assign(hero,home());if(S.meat||S.bear)say(hero.x,hero.y-190,'Taşıdığın et gitti');S.meat=S.bear=0;w.to=null}
     }
   }
   for(let i=drops.length-1;i>=0;i--){const d=drops[i];d.t+=dt;if(d.t>.35&&S[d.k]<cap()&&dist(d,hero)<110){fly(d,hero,d.k);ses('pick');S[d.k]++;drops.splice(i,1)}else if(d.t>60)drops.splice(i,1)}
-  if(S.phase>=2&&dist(chiefPos,CHIEF.ana)>12)walkTo(chiefPos,CHIEF.ana,190,dt);
-  deliver(dt);towers(dt);market(dt);workers(dt);tasks();talk();
+  if(S.phase>=2&&dist(chiefPos,CHIEF)>12)walkTo(chiefPos,CHIEF,190,dt);
+  lost(dt);
+  deliver(dt);build(dt);towers(dt);market(dt);workers(dt);tasks();talk();
   for(const f of flies)f.t+=dt*3.2;flies=flies.filter(f=>f.t<1);
   for(const p of parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=500*dt;p.life-=dt}parts=parts.filter(p=>p.life>0);shake=Math.max(0,shake-dt*40);
   for(const t of texts)t.life-=dt;texts=texts.filter(t=>t.life>0);
   if(S.phase>1||(S.phase===1&&S.keeper>0))reveal=Math.min(1,reveal+dt/3);
 }
 
-let act=0;
+let act=0,bact=0;
 function deliver(dt){
-  act-=dt;if(S.phase<2)return;
-  for(const r of R){
-    if(!open(r))continue;const g=INFO[r].good,s=STALL[r];
-    if(S[g]&&dist(hero,s)<stallHalf(r)+90&&act<=0){
-      act=.07;S[g]--;fly(hero,s,g);ses('sell');
-      if(S.setup[r]<INFO[r].setup){S.setup[r]++;if(stallOpen(r)){S.stock[r]+=INFO[r].setup;gain(20);say(s.x,s.y-200,'Tezgâh açıldı!');save()}}
-      else S.stock[r]++;
-    }
-    if(S.cash[r]>0&&dist(hero,cashAt(r))<120){S.money+=S.cash[r];ses('money');say(hero.x,hero.y-190,'+'+S.cash[r]+' 🪙');S.cash[r]=0;save()}
-  }
+  act-=dt;if(S.phase<2||act>0||dist(hero,STALL)>=stallHalf()+90)return;
+  const g=openGoods().find(g=>S[g]>0);if(!g)return;
+  act=.07;S[g]--;fly(hero,STALL,g);ses('sell');stockUp(g,1);
 }
-// kuledeki okçular köyün yakınındaki hayvanı vurur, eti köyün tezgâhına gider
+function stockUp(g,n){ // önce tezgâhın o bölümü kurulur, fazlası satışa
+  if(S.setup[g]<INFO[g].setup){
+    const k=Math.min(n,INFO[g].setup-S.setup[g]);S.setup[g]+=k;
+    if(S.setup[g]>=INFO[g].setup){S.stock[g]+=INFO[g].setup;gain(20);say(STALL.x,STALL.y-200,g==='meat'?'Tezgâh açıldı!':'Tezgâh büyüdü!');save()}
+    n-=k;
+  }
+  S.stock[g]+=n;
+}
+// ev ve işçi kulübesi: arsanın yanında durunca odun akar
+const sites=()=>{const l=[];if(expanded())HOUSES.forEach((p,i)=>{if(S.house[i]<HOUSEW)l.push({p,need:HOUSEW-S.house[i],add:()=>S.house[i]++,name:'Ev'})});
+  if(reached('hut')&&!hutBuilt())l.push({p:HUT,need:HUTW-S.hut,add:()=>S.hut++,name:'İşçi kulübesi'});return l};
+function build(dt){
+  bact-=dt;if(bact>0||!S.wood)return;
+  const t=sites().find(t=>dist(hero,t.p)<170);if(!t)return;
+  bact=.08;S.wood--;t.add();fly(hero,t.p,'wood');ses('pick');
+  if(t.need===1){ses('up');burst(t.p.x,t.p.y-80,'#fbbf24',30);say(t.p.x,t.p.y-200,t.name+' hazır!');gain(25);save()}
+}
+// kayıp balıkçı: bulunca peşimizden gelir
+function lost(dt){
+  if(!fishStory()||S.brought)return;
+  if(!S.friend)return;
+  if(dist(friend,hero)>95)walkTo(friend,hero,pace()*.95,dt);
+  S.fx=friend.x;S.fy=friend.y;
+  if(inside(V.ana,friend)&&dist(friend,chiefPos)<260){S.brought=1;ses('up');S.fx=friend.x;save();
+    dialog('Muhtar','Arkadaşımız sağ salim döndü! İskeleyi onardık, artık batıda balık tutabilirsin. Balık için tezgâhı büyütmelisin: '+INFO.fish.setup+' balık götür.')}
+}
+// kuledeki okçular köye yaklaşan hayvanı vurur, eti tezgâha gider
 const towerCool={};
 function towers(dt){
-  for(const r of R){if(!open(r))continue;
-    corners(r).slice(0,S.towers[r]).forEach((t,i)=>{
-      const id=r+i;towerCool[id]=(towerCool[id]||0)-dt;if(towerCool[id]>0)return;
-      const w=wolves.filter(w=>w.f===r&&dist(w,t)<1000).sort((a,b)=>dist(a,t)-dist(b,t))[0];if(!w)return;
-      towerCool[id]=1.6;w.hp--;w.hit=.15;flies.push({a:{x:t.x,y:t.y},b:{x:w.x,y:w.y},t:0,arrow:true});
-      if(w.hp<=0){wolves.splice(wolves.indexOf(w),1);const n=BEAST[w.type].loot;if(stallOpen(r))S.stock[r]+=n;gain(2);if(w.type==='ayi')S.bears++;else S.wolves++;burst(w.x,w.y-50,'#b91c1c',8);say(w.x,w.y-120,'+'+n+' '+INFO[r].icon)}
-    });
-  }
+  if(S.phase<2)return;
+  corners().slice(0,S.towers).forEach((t,i)=>{
+    towerCool[i]=(towerCool[i]||0)-dt;if(towerCool[i]>0)return;
+    const w=wolves.filter(w=>w.f==='ana'&&dist(w,t)<900).sort((a,b)=>dist(a,t)-dist(b,t))[0];if(!w)return;
+    towerCool[i]=1.6;w.hp--;w.hit=.15;flies.push({a:{x:t.x,y:t.y},b:{x:w.x,y:w.y},t:0,arrow:true});
+    if(w.hp<=0){wolves.splice(wolves.indexOf(w),1);const n=BEAST[w.type].loot;stockUp('meat',n);gain(2);S.wolves++;burst(w.x,w.y-50,'#b91c1c',8);say(w.x,w.y-120,'+'+n+' 🥩')}
+  });
 }
-// ---------- Müşteriler ----------
+// ---------- Müşteriler: tek tezgâh ----------
 const KINDS=['kadin-mor','kadin-yesil','dede-kahve','dede-yesil'];
-const custT=perVillage(()=>1);let cashT=0;
-const queuePos=(r,i)=>{const n=Math.max(1,S.clerks[r]);return {x:STALL[r].x+(i%n-(n-1)/2)*80,y:STALL[r].y+110+Math.floor(i/n)*75}};
-const gateIn=r=>r==='balik'?GATES.balik.e:r==='ayi'?GATES.ayi.w:GATES.ana.n;
-const custHome=r=>({x:V[r].x+40,y:V[r].y-V[r].b+90});
+let custT=1;
+const queuePos=i=>{const n=Math.max(1,S.clerks);return {x:STALL.x+(i%n-(n-1)/2)*80,y:STALL.y+110+Math.floor(i/n)*75}};
+const custHome=()=>({x:5040,y:4140});
+const pick_=()=>{const l=openGoods().filter(g=>ready(g)&&S.stock[g]>0);return l.length?l[Math.random()*l.length|0]:'meat'};
 function market(dt){
-  for(const r of R){
-    if(!stallOpen(r))continue;
-    custT[r]-=dt;
-    if(custT[r]<=0){
-      custT[r]=rand(3,5)/(1+S.clerks[r]*.5+S.towers[r]*.15);
-      if(customers.filter(c=>c.r===r&&c.state!==2).length<Math.max(1,S.clerks[r])+2)
-        customers.push({...custHome(r),r,kind:KINDS[Math.random()*4|0],state:0,want:1+(Math.random()*4|0),wait:0,face:1,back:false,walk:0});
+  if(stallOpen()){
+    custT-=dt;
+    if(custT<=0){
+      custT=rand(3,5)/(1+S.clerks*.5+S.towers*.15+(expanded()?S.house.filter(h=>h>=HOUSEW).length*.25:0));
+      if(customers.filter(c=>c.state!==2).length<Math.max(1,S.clerks)+2)
+        customers.push({...custHome(),kind:KINDS[Math.random()*4|0],good:pick_(),state:0,want:1+(Math.random()*4|0),wait:0,face:1,back:false,walk:0});
     }
-    const line=customers.filter(c=>c.r===r&&c.state!==2),servers=S.clerks[r]||(manning(r)?1:0);
+    const line=customers.filter(c=>c.state!==2),servers=S.clerks||(manning()?1:0);
     line.forEach((c,i)=>{
-      const there=walkTo(c,queuePos(r,i),150,dt);
+      const there=walkTo(c,queuePos(i),150,dt);
       c.front=there&&i<servers;
       if(c.front){c.back=true;c.wait+=dt;
-        if(c.wait>1&&S.stock[r]>0){const q=Math.min(c.want,S.stock[r]),g=q*price(r);S.stock[r]-=q;S.sold[r]+=q;S.money+=g;ses('money');gain(q);fly(STALL[r],c,INFO[r].good);c.state=2;ses('sell');say(c.x,c.y-190,'+'+g)}}
+        if(!(S.stock[c.good]>0&&ready(c.good)))c.good=pick_();
+        const n=c.good;
+        if(c.wait>1&&S.stock[n]>0){const q=Math.min(c.want,S.stock[n]),g=q*price(n);S.stock[n]-=q;S.sold[n]+=q;S.money+=g;ses('money');gain(q);fly(STALL,c,n);c.state=2;ses('sell');say(c.x,c.y-190,'+'+g)}}
     });
   }
   for(const c of customers){
     c.moving=Math.abs(c.x-(c.px??c.x))+Math.abs(c.y-(c.py??c.y))>.05;c.px=c.x;c.py=c.y;
-    if(c.state===2&&walkTo(c,custHome(c.r),160,dt))c.gone=true;
+    if(c.state===2&&walkTo(c,custHome(),160,dt))c.gone=true;
   }
   customers=customers.filter(c=>!c.gone);
-  cashT-=dt;
-  if(cashT<=0){cashT=2;for(const r of R)if(S.clerks[r]&&S.cash[r]){S.money+=S.cash[r];S.cash[r]=0;ses('money')}}
 }
-// ---------- Ekipler: herkes kendi köyünde çalışır ----------
-const carryOf=l=>10+3*(l-1);
+// ---------- Avcılar: kulübeden yönlendirilir; seçilmezse rastgele gider ----------
+const carryOf=l=>20+5*(l-MINLV);
+const JOBS=['auto','wolf','fish','bear'],JOBNAME={auto:'🎲 Rastgele',wolf:'🐺 Kurt',fish:'🐟 Balık',bear:'🐻 Ayı'};
+const JOBGOOD={wolf:'meat',fish:'fish',bear:'bear'};
+const openJobs=()=>openGoods().map(g=>g==='meat'?'wolf':g);
 function syncCrew(){
-  for(const r of R)S.crew[r].forEach((lv,i)=>{
-    if(!hunters.some(h=>h.r===r&&h.i===i))hunters.push({r,i,x:CHIEF[r].x+rand(-60,60),y:CHIEF[r].y+rand(30,80),carry:0,cool:0,atk:0,face:1,back:false,walk:0,state:0,t:0});
-  });
-  hunters=hunters.filter(h=>h.i<S.crew[h.r].length);
+  S.crew.forEach((c,i)=>{if(!hunters.some(h=>h.i===i))hunters.push({i,x:CHIEF.x+rand(-60,60),y:CHIEF.y+rand(40,90),carry:0,cool:0,atk:0,face:1,back:false,walk:0,state:0,t:0,job:null})});
+  hunters=hunters.filter(h=>h.i<S.crew.length);
 }
 function workers(dt){
   syncCrew();
-  const taken=new Set();
+  const taken=new Set(),jobs=openJobs();
   for(const h of hunters){
-    const lv=S.crew[h.r][h.i],speed=165+20*lv;
+    const c=S.crew[h.i],lv=c.lv,speed=165+20*lv;
     h.cool-=dt;h.atk=Math.max(0,h.atk-dt);
+    const want=c.job!=='auto'&&jobs.includes(c.job)?c.job:null;
+    if(!h.carry&&(!h.job||(want&&h.job!==want)))h.job=want||jobs[Math.random()*jobs.length|0];
+    if(!h.job)continue;
+    const good=JOBGOOD[h.job];
     if(h.carry>=carryOf(lv))h.state=1;
     if(h.state===1){
-      const s=STALL[h.r],dest={x:s.x+(h.i-2)*50,y:s.y-120};
-      if(walkTo(h,dest,speed,dt)){S.stock[h.r]+=h.carry;fly(h,s,INFO[h.r].good);h.carry=0;h.state=0}
-    }else if(h.r!=='balik'){
-      const prey=wolves.filter(w=>w.f===h.r).sort((a,b)=>dist(a,h)-dist(b,h));
+      const dest={x:STALL.x+(h.i%6-2.5)*55,y:STALL.y-110-(h.i>5?60:0)};
+      if(walkTo(h,dest,speed,dt)){stockUp(good,h.carry);fly(h,STALL,good);h.carry=0;h.state=0;h.job=null}
+    }else if(h.job!=='fish'){
+      const f=h.job==='bear'?'ayi':'ana';
+      const prey=wolves.filter(w=>w.f===f).sort((a,b)=>dist(a,h)-dist(b,h));
       const w=prey.find(w=>!taken.has(w))||prey[0];
-      const d=drops.find(d=>d.k===INFO[h.r].good&&!taken.has(d)&&dist(d,h)<220);
+      const d=drops.find(d=>d.k===good&&!taken.has(d)&&dist(d,h)<220);
       if(d){taken.add(d);if(walkTo(h,d,speed,dt)||dist(h,d)<50){drops.splice(drops.indexOf(d),1);h.carry++}}
-      else if(w){taken.add(w);if(dist(h,w)>100)walkTo(h,w,speed,dt);else if(h.cool<=0){h.cool=1-.08*lv;h.atk=.22;w.hp-=.7+.3*lv;w.hit=.15;if(w.hp<=0&&wolves.includes(w))kill(w)}}
-      else{const k=h.r==='ayi'?'n':'s',g=GATES[h.r][k];walkTo(h,{x:g.x+(h.i-2)*60,y:g.y+(k==='n'?-160:160)},speed,dt)}
+      else if(w){taken.add(w);if(dist(h,w)>100)walkTo(h,w,speed,dt);else if(h.cool<=0){h.cool=Math.max(.4,1-.08*lv);h.atk=.22;w.hp-=.7+.3*lv;w.hit=.15;if(w.hp<=0&&wolves.includes(w))kill(w)}}
+      else walkTo(h,f==='ayi'?{x:FOREST.ayi.x+(h.i%6-2.5)*70,y:FOREST.ayi.y+300}:{x:GATES.ana.s.x+(h.i%6-2.5)*60,y:GATES.ana.s.y+200},speed,dt);
     }else{
-      const spot=SPOTS[h.i+1];
-      if(walkTo(h,spot,speed,dt)){h.t+=dt*(1+.25*(lv-1));h.atk=.11+Math.sin(T*3+h.i)*.05;if(h.t>2){h.t=0;h.carry++;gain(1)}}
+      const spot=SPOTS[h.i%SPOTS.length];
+      if(walkTo(h,spot,speed,dt)||dist(h,spot)<20){h.t+=dt*(1+.25*(lv-1));h.atk=.11+Math.sin(T*3+h.i)*.05;if(h.t>1.4){h.t=0;h.carry++;gain(1)}}
     }
   }
 }
 
 // ---------- Görevler ----------
-const count=r=>S.crew[r].length;
 const HUNT=5, ASK=20;
 const nearest_=list=>list.sort((a,b)=>dist(a,hero)-dist(b,hero))[0];
 const hunting=()=>nearest_(drops.filter(d=>d.k==='meat'))||nearest_(wolves.filter(w=>w.f==='ana'))||{x:GATES.ana.s.x,y:GATES.ana.s.y+400};
-const TASKS=[
-  {t:'Markete 15 et götür, tezgâhı aç',n:15,v:()=>S.setup.ana,gift:60,xp:20,go:()=>S.meat?STALL.ana:hunting()},
-  {t:'Tezgâhın yanında durup 10 et sat',n:10,v:()=>S.sold.ana,gift:100,xp:25,go:()=>S.cash.ana?cashAt('ana'):S.stock.ana?sellSpot('ana'):hunting()},
-  {t:'Muhtardan kurt avcısı al',n:1,v:()=>count('ana'),gift:120,xp:30,go:()=>CHIEF.ana},
-  {t:'Muhtardan tezgâhtar tut',n:1,v:()=>S.clerks.ana,gift:150,xp:40,go:()=>CHIEF.ana},
-  {t:'Seviye 5 ol, kuleler açılsın',n:5,v:()=>S.level,gift:250,xp:0,go:hunting},
-  {t:'Ana köye bir kule dik',n:1,v:()=>S.towers.ana,gift:250,xp:60,go:()=>CHIEF.ana},
-  {t:'Seviye 10 ol',n:10,v:()=>S.level,gift:400,xp:0,go:hunting},
-  {t:'Muhtarla konuş',n:1,v:()=>Math.min(1,S.trade),gift:50,xp:20,go:()=>CHIEF.ana},
-  {t:'Balıkçı köyü muhtarına et götür',n:TRADE,v:()=>S.trade>=2?TRADE:S.tgiven,gift:200,xp:60,go:()=>S.meat?CHIEF.balik:hunting()},
-  {t:'Balığı ana köy muhtarına getir',n:1,v:()=>S.trade>=3?1:0,gift:400,xp:100,go:()=>CHIEF.ana},
-  {t:'Balık tezgâhına 10 balık götür',n:10,v:()=>S.setup.balik,gift:250,xp:80,go:()=>S.fish>=Math.min(cap(),10-S.setup.balik)?STALL.balik:SPOTS[0]},
-  {t:'Balıkçı köyü muhtarından balıkçı al',n:1,v:()=>count('balik'),gift:300,xp:80,go:()=>CHIEF.balik},
-  {t:'50 balık sat',n:50,v:()=>S.sold.balik,gift:600,xp:120,go:()=>S.clerks.balik?null:sellSpot('balik')},
-  {t:'Seviye 15 ol, ayı köyü açılsın',n:15,v:()=>S.level,gift:800,xp:0,go:()=>null},
-  {t:'Ayı tezgâhına 10 ayı eti götür',n:10,v:()=>S.setup.ayi,gift:800,xp:150,go:()=>S.bear?STALL.ayi:FOREST.ayi},
-  {t:'Ayı köyü muhtarından avcı al',n:1,v:()=>count('ayi'),gift:1000,xp:150,go:()=>CHIEF.ayi}
-];
+const boss=()=>hutBuilt()?HUT:CHIEF;
+const chop=p=>S.wood>0&&S.wood>=Math.min(p.need,12)?p.p:nearest_(woods.slice())||GROVE;
+const talkTask=(id,t)=>({t,n:1,v:()=>S.talked[id]?1:0,gift:50,xp:20,go:()=>CHIEF,talk:id});
+const TASKLIST={
+  meat:{t:'Tezgâha 15 et götür, tezgâhı aç',n:15,v:()=>S.setup.meat,gift:60,xp:20,go:()=>S.meat?STALL:hunting()},
+  sell:{t:'Tezgâhın yanında durup 10 et sat',n:10,v:()=>S.sold.meat,gift:100,xp:25,go:()=>S.stock.meat?sellSpot():hunting()},
+  hunter:{t:'Muhtarla konuş, bir avcı al',n:1,v:()=>S.crew.length,gift:150,xp:30,go:()=>boss()},
+  clerk:{t:'Tezgâhtar tut',n:1,v:()=>S.clerks,gift:150,xp:40,go:()=>boss()},
+  lv5:{t:'Seviye 5 ol',n:5,v:()=>S.level,gift:200,xp:0,go:hunting},
+  talkFish:talkTask('talkFish','Muhtarla konuş'),
+  find:{t:'Kayıp balıkçıyı bul (batı kapısı)',n:1,v:()=>S.friend,gift:100,xp:40,go:()=>friend},
+  bring:{t:'Balıkçıyı muhtara getir',n:1,v:()=>S.brought,gift:300,xp:80,go:()=>dist(friend,hero)>250?friend:chiefPos},
+  fishStall:{t:'Tezgâhı büyüt: 10 balık götür',n:10,v:()=>S.setup.fish,gift:250,xp:60,go:()=>S.fish>=Math.min(cap(),10-S.setup.fish)?STALL:SPOTS[0]},
+  clerk2:{t:'2. tezgâhtarı al',n:2,v:()=>S.clerks,gift:300,xp:60,go:()=>boss()},
+  talkHouse:talkTask('talkHouse','Muhtarla konuş'),
+  house:{t:'Odun kes, 2 ev yap',n:2,v:()=>S.house.filter(h=>h>=HOUSEW).length,gift:400,xp:100,go:()=>{const p=sites()[0];return p&&chop(p)}},
+  hut:{t:'İşçi kulübesi dik (odun)',n:HUTW,v:()=>S.hut,gift:300,xp:100,go:()=>{const p=sites()[0];return p&&chop(p)}},
+  crew3:{t:'Kulübeden 3 avcıya ulaş',n:3,v:()=>S.crew.length,gift:300,xp:60,go:()=>boss()},
+  upg:{t:'Kulübede bir avcıyı geliştir',n:1,v:()=>S.ups,gift:300,xp:60,go:()=>boss()},
+  tower:{t:'Muhtardan bir kule diktir',n:1,v:()=>S.towers,gift:300,xp:60,go:()=>CHIEF},
+  lv10:{t:'Seviye 10 ol',n:10,v:()=>S.level,gift:600,xp:0,go:hunting},
+  talkBear:talkTask('talkBear','Muhtarla konuş'),
+  bears:{t:'Ayı vadisinde 3 ayı avla (kuzey)',n:3,v:()=>S.bears-S.bfrom,gift:600,xp:120,go:()=>nearest_(wolves.filter(w=>w.type==='ayi'))||FOREST.ayi},
+  bearStall:{t:'Tezgâha 10 ayı eti götür',n:10,v:()=>S.setup.bear,gift:600,xp:120,go:()=>S.bear?STALL:nearest_(drops.filter(d=>d.k==='bear'))||nearest_(wolves.filter(w=>w.type==='ayi'))||FOREST.ayi},
+  clerk3:{t:'3. tezgâhtarı al',n:3,v:()=>S.clerks,gift:800,xp:150,go:()=>boss()}
+};
+const TASKS=ORDER.map(id=>TASKLIST[id]);
 function endless(k){
   const c=Math.floor(k/3)+1;
-  return [{t:(60*c)+' et sat',n:60*c,raw:()=>S.sold.ana,gift:300*c,xp:40*c},{t:(40*c)+' balık sat',n:40*c,raw:()=>S.sold.balik,gift:400*c,xp:50*c},{t:(20*c)+' ayı avlansın',n:20*c,raw:()=>S.bears,gift:600*c,xp:60*c}][k%3];
+  return [{t:(80*c)+' et sat',n:80*c,raw:()=>S.sold.meat,gift:300*c,xp:40*c},{t:(50*c)+' balık sat',n:50*c,raw:()=>S.sold.fish,gift:400*c,xp:50*c},{t:(20*c)+' ayı avlansın',n:20*c,raw:()=>S.bears,gift:600*c,xp:60*c}][k%3];
 }
 function task(){
   if(S.task<TASKS.length)return TASKS[S.task];
@@ -344,7 +385,7 @@ function tasks(){
   const q=task();if(q.v()<q.n)return;
   S.money+=q.gift;say(hero.x,hero.y-230,'Görev tamam! +'+q.gift+' 🪙');ses('up');
   S.task++;if(S.task>=TASKS.length)S.from=endless(S.task-TASKS.length).raw();
-  gain(q.xp);save();
+  applyGrowth();gain(q.xp);save();
 }
 function goalPoint(){
   if(S.phase===0)return S.wood>=10?FIRE:woods.slice().sort((a,b)=>dist(a,hero)-dist(b,hero))[0];
@@ -365,8 +406,8 @@ function taskText(){
   const q=task();return q.t+' ('+Math.max(0,Math.min(q.n,q.v()))+'/'+q.n+') · 🎁 '+q.gift;
 }
 
-// ---------- Konuşmalar: bekçi ve muhtar ----------
-let near_=null,fireAsk=null,chiefOf='ana';
+// ---------- Konuşmalar ----------
+let near_=false,fireAsk=null,menuOf='chief',talkWith=null;
 function halt(){paused=true;stick.id=null;stick.dx=stick.dy=stick.sx=stick.sy=0;for(const k in keys)keys[k]=0}
 function dialog(name,text){halt();$('talkName').textContent=name;$('talkText').textContent=text;$('talk').classList.add('on')}
 function keeperTalk(){
@@ -375,62 +416,76 @@ function keeperTalk(){
   else{
     const n=Math.min(S.meat,ASK-S.given);S.meat-=n;S.given+=n;if(n)ses('sell');
     if(S.given<ASK)dialog('Muhtar',(n?'Sağ ol, '+n+' et aldım. ':'')+(ASK-S.given)+' et daha lazım.');
-    else{near_='ana';S.phase=2;wolves=[];drops=[];gain(30);ses('up');dialog('Muhtar','Köye hoş geldin! Markette tezgâhını kur. Ben kuyunun yanına gidiyorum; tezgâhtar ve avcıyı benden alırsın.')}
+    else{S.phase=2;wolves=[];drops=[];woods=[];stumps=[];S.wood=0;gain(30);ses('up');dialog('Muhtar','Köye hoş geldin! Tezgâhını kur. Ben kuyunun yanına gidiyorum; bir şey lazım olunca yanıma gelip Konuş düğmesine bas.')}
   }
   save();
 }
-// balıkçı köyü takas görevi: et götür, balık getir
-function tradeTalk(r){
-  if(r==='ana'){
-    if(S.trade===0&&S.level>=NEED.balik){S.trade=1;dialog('Muhtar','Artık güvendiğim birisin. Batı kapısından balıkçı köyüne git, '+TRADE+' et götür, karşılığında balık al gel.');save();return true}
-    if(S.trade===2){
-      if(S.fish<1){dialog('Muhtar','Balık nerede? Balıkçı köyünün muhtarından al.');return true}
-      S.fish=0;S.trade=3;ses('up');dialog('Muhtar','Mis gibi balık! Balıkçı köyü artık sana açık: tezgâh kur, balık tut, balıkçı al.');save();return true}
-  }else if(r==='balik'&&S.trade<3){
-    if(S.trade===1){
-      const n=Math.min(S.meat,TRADE-S.tgiven);S.meat-=n;S.tgiven+=n;
-      if(S.tgiven<TRADE)dialog('Balıkçı muhtarı',(n?'Aldım. ':'Et getirdin mi? ')+(TRADE-S.tgiven)+' et daha lazım.');
-      else{S.trade=2;S.fish=10;ses('up');dialog('Balıkçı muhtarı','Anlaşma tamam! Al sana 10 balık, muhtarınıza selam söyle.')}
-    }else{S.fish=10;dialog('Balıkçı muhtarı','Balığı muhtarınıza götür.')}
-    save();return true
+const STORY={
+  talkFish:'Bir arkadaşımız balık tutmaya gitti, geri dönmedi. Batı kapısından çık, göl kıyısında güneye bak. Onu bul getir.',
+  talkHouse:'Köyümüz gelişiyor, misafir çoğaldı. Surları doğuya genişlettik. Odun kes, 2 ev yap.',
+  talkBear:'Kuzeydeki ayılar yolculara zarar veriyormuş. Ayı vadisine git, bir kontrol et; birkaç tanesini avla.'
+};
+function chiefTalk(){
+  const q=task();
+  if(q.talk&&!S.talked[q.talk]){
+    S.talked[q.talk]=1;if(q.talk==='talkBear')S.bfrom=S.bears;
+    dialog('Muhtar',STORY[q.talk]);save();return;
   }
-  return false;
+  openMenu('chief');
 }
-const chiefAt=r=>r==='ana'?chiefPos:CHIEF[r];
+// yaklaşınca "Konuş" düğmesi çıkar; menü kendiliğinden açılmaz
 function talk(){
-  let who=null;
-  if(S.phase===1&&S.keeper>0&&dist(hero,KEEPER)<120)who='keeper';
-  if(S.phase>=2)for(const r of R)if(reach(r)&&dist(hero,chiefAt(r))<95)who=r;
-  if(who&&who!==near_){near_=who;if(who==='keeper')keeperTalk();else if(!tradeTalk(who))openChief(who)}
-  else if(!who&&!(near_&&dist(hero,near_==='keeper'?KEEPER:chiefAt(near_))<170))near_=null;
+  if(S.phase===1){
+    const close=S.keeper>0&&dist(hero,KEEPER)<120;
+    if(close&&!near_){near_=true;keeperTalk()}else if(!close&&dist(hero,KEEPER)>170)near_=false;
+  }
+  talkWith=null;
+  if(S.phase>=2){
+    if(fishStory()&&!S.friend&&dist(hero,friend)<150)talkWith='friend';
+    else if(dist(hero,chiefPos)<150)talkWith='chief';
+    else if(hutBuilt()&&dist(hero,HUT)<190)talkWith='hut';
+  }
+}
+function talkPress(){
+  if(talkWith==='friend'){S.friend=1;ses('up');dialog('Kayıp balıkçı','Şükür! Teknem parçalandı, kurtlardan da çıkamadım. Peşinden geliyorum, beni muhtara götür.');save()}
+  else if(talkWith==='chief')chiefTalk();
+  else if(talkWith==='hut')openMenu('hut');
 }
 const round10=v=>Math.round(v/10)*10;
-const hirePrice=r=>round10(INFO[r].hire*Math.pow(1.7,count(r)));
-const clerkPrice=r=>round10(INFO[r].hire*1.6*Math.pow(2,S.clerks[r]));
-const towerPrice=r=>round10(INFO[r].hire*2.5*Math.pow(1.5,S.towers[r]));
-const levelPrice=(r,l)=>round10(INFO[r].hire*Math.pow(2,l-1));
-function openChief(r){halt();chiefOf=r;fireAsk=null;chief();$('lodge').classList.add('on')}
-function chief(){
-  const r=chiefOf,I=INFO[r],box=$('lodgeList');box.innerHTML='';$('lodgeTitle').textContent=I.ad+' muhtarı';$('lodgeGold').textContent='Altının: 🪙 '+S.money;
+const hirePrice=()=>round10(250*Math.pow(1.5,S.crew.length));
+const clerkPrice=()=>round10(300*Math.pow(2.4,S.clerks));
+const towerPrice=()=>round10(750*Math.pow(1.6,S.towers));
+const levelPrice=l=>round10(300*Math.pow(1.8,l-MINLV));
+function openMenu(who){halt();menuOf=who;fireAsk=null;menu_();$('lodge').classList.add('on')}
+function menu_(){
+  const box=$('lodgeList');box.innerHTML='';$('lodgeTitle').textContent=menuOf==='hut'?'İşçi kulübesi':'Muhtar';$('lodgeGold').textContent='Altının: 🪙 '+S.money;
   const el=(tag,text,parent,cls)=>{const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;parent.appendChild(e);return e};
   const btn=(text,parent,off,fn,cls)=>{const b=el('button',text,parent,cls);b.disabled=off;b.onclick=fn;return b};
-  const buy=c=>{S.money-=c;sesAc();ses('up')},done=()=>{syncCrew();save();chief()};
-  if(!stallOpen(r)){el('p','Önce tezgâhı kur: '+I.setup+' '+I.icon+' götür ('+S.setup[r]+'/'+I.setup+').',box);return}
-  el('h3','Tezgâhtar '+S.clerks[r]+'/'+MAXCLERK,box);
-  if(S.clerks[r]<MAXCLERK){const c=clerkPrice(r);btn('+ Tezgâhtar — 🪙 '+c,box,S.money<c,()=>{buy(c);S.clerks[r]++;done()})}
-  el('h3',I.crew+' '+count(r)+'/'+MAXCREW,box);
-  S.crew[r].forEach((lv,i)=>{
-    const row=el('div','',box,'row');el('span',(i+1)+'. · Sv.'+lv+' · taşır '+carryOf(lv),row);
-    const c=levelPrice(r,lv);btn(lv>=MAXLEVEL?'En üst':'⬆ 🪙'+c,row,lv>=MAXLEVEL||S.money<c,()=>{buy(c);S.crew[r][i]++;done()});
-    btn(fireAsk===i?'Emin misin?':'Çıkar',row,false,()=>{if(fireAsk!==i){fireAsk=i;chief();return}fireAsk=null;S.crew[r].splice(i,1);hunters=hunters.filter(h=>h.r!==r);done()},'alt');
-  });
-  if(count(r)<MAXCREW){const c=hirePrice(r);btn('+ '+I.crew+' al — 🪙 '+c,box,S.money<c,()=>{buy(c);S.crew[r].push(1);done()})}
-  el('h3','Kule '+S.towers[r]+'/4',box);
-  if(S.level<TOWERLV[r])el('p','Kuleler seviye '+TOWERLV[r]+"'de açılır.",box);
-  else if(S.towers[r]<4){const c=towerPrice(r);btn('+ Kule dik — 🪙 '+c,box,S.money<c,()=>{buy(c);S.towers[r]++;gain(15);done()})}
+  const buy=c=>{S.money-=c;sesAc();ses('up')},done=()=>{syncCrew();save();menu_()};
+  if(!stallOpen()){el('p','Önce tezgâhı kur: '+INFO.meat.setup+' et götür ('+S.setup.meat+'/'+INFO.meat.setup+').',box);return}
+  if(menuOf==='hut'||!hutBuilt()){
+    el('h3','Tezgâhtar '+S.clerks+'/'+maxClerk(),box);
+    if(S.clerks<maxClerk()){const c=clerkPrice();btn('+ Tezgâhtar — 🪙 '+c,box,S.money<c,()=>{buy(c);S.clerks++;done()})}
+    el('h3','Avcılar '+S.crew.length+'/'+maxCrew(),box);
+    const jobs=['auto',...openJobs()];
+    S.crew.forEach((h,i)=>{
+      const row=el('div','',box,'row');el('span',(i+1)+'. Sv.'+h.lv+' · 🎒'+carryOf(h.lv),row);
+      const job=jobs.includes(h.job)?h.job:'auto';
+      btn(JOBNAME[job],row,jobs.length<3,()=>{h.job=jobs[(jobs.indexOf(job)+1)%jobs.length];done()},'alt');
+      const c=levelPrice(h.lv);btn(h.lv>=MAXLEVEL?'En üst':'⬆ 🪙'+c,row,h.lv>=MAXLEVEL||S.money<c,()=>{buy(c);h.lv++;S.ups++;done()});
+      btn(fireAsk===i?'Emin?':'✕',row,false,()=>{if(fireAsk!==i){fireAsk=i;menu_();return}fireAsk=null;S.crew.splice(i,1);hunters=[];done()},'alt');
+    });
+    if(S.crew.length<maxCrew()){const c=hirePrice();btn('+ Avcı al (Sv.2) — 🪙 '+c,box,S.money<c,()=>{buy(c);S.crew.push({lv:MINLV,job:'auto'});done()})}
+  }else el('p','Tezgâhtar ve avcılar artık işçi kulübesinde.',box);
+  if(menuOf==='chief'){
+    el('h3','Kule '+S.towers+'/4',box);
+    if(S.level<5)el('p',"Kuleler seviye 5'te açılır.",box);
+    else if(S.towers<4){const c=towerPrice();btn('+ Kule dik — 🪙 '+c,box,S.money<c,()=>{buy(c);S.towers++;gain(15);done()})}
+  }
 }
 $('lodgeClose').onclick=()=>{paused=false;$('lodge').classList.remove('on')};
 $('talkOk').onclick=()=>{paused=false;$('talk').classList.remove('on')};
+$('talkBtn').onclick=()=>{sesAc();talkPress()};
 const hud={};
 function setText(id,v){if(hud[id]!==v){hud[id]=v;$(id).textContent=v}}
 
@@ -442,29 +497,21 @@ function loop(t){
   setText('money',String(S.money));setText('hp',String(Math.ceil(hero.hp)));setText('task',taskText());
   setText('level',String(S.level));$('xp').style.width=Math.round(100*S.xp/xpNeed(S.level))+'%';
   setText('carry',S.phase===0?'🪵 '+S.wood+'/10':'🥩 '+S.meat+'/'+cap());
-  $('fishPill').hidden=!open('balik');$('bearPill').hidden=!open('ayi');
+  $('woodPill').hidden=!(S.phase>=2&&(S.wood||sites().length));setText('wood',S.wood+'/'+WOODMAX);
+  $('fishPill').hidden=!dockOpen();$('bearPill').hidden=!bearOpen();
+  $('talkBtn').hidden=!talkWith||paused;
   setText('fish',S.fish+'/'+cap());setText('bear',S.bear+'/'+cap());
   requestAnimationFrame(loop);
 }
 // Oyun kapalıyken tezgâhtarlı köyler çalışır (en çok 2 saat)
 function offline(){
-  const sec=Math.min(7200,(Date.now()-S.time)/1000);if(!(sec>60))return;
-  let earn=0;for(const r of R)if(S.clerks[r])earn+=Math.floor(sec/60)*count(r)*price(r);
+  const sec=Math.min(7200,(Date.now()-S.time)/1000);if(!(sec>60)||!S.clerks)return;
+  const earn=Math.floor(sec/60)*S.crew.length*price('meat');
   if(!earn)return;S.money+=earn;say(hero.x,hero.y-220,'Sen yokken '+earn+' altın kazandın');save();
 }
-const UPS=[['weapon','🪓 Silah gücü',150],['cap','🎒 Taşıma',120],['speed','🥾 Hız',120]];
-const upCost=(k,base)=>round10(base*Math.pow(1.9,S.up[k]-1));
-function upgrades(){
-  $('upList').innerHTML='';
-  for(const [k,name,base] of UPS){const max=S.up[k]>=8,c=upCost(k,base),b=document.createElement('button');
-    b.textContent=name+' · Sv. '+S.up[k]+' — '+(max?'en üst':'🪙 '+c);b.disabled=max||S.money<c;
-    b.onclick=()=>{S.money-=c;S.up[k]++;sesAc();ses('up');save();upgrades()};$('upList').appendChild(b)}
-}
-$('upBtn').onclick=()=>{paused=true;upgrades();$('up').classList.add('on')};
-$('upClose').onclick=()=>{paused=false;$('up').classList.remove('on')};
 const soundText=()=>$('sound').textContent=muted?'🔇 Ses kapalı':'🔊 Ses açık';
 $('sound').onclick=()=>{muted=!muted;sesAc();try{localStorage.setItem('snowwar.ses',muted?'0':'1')}catch(e){}soundText()};soundText();
-const NEWSKEY='snowwar.yenilik16';
+const NEWSKEY='snowwar.yenilik17';
 let seen=null;try{seen=localStorage.getItem(NEWSKEY)}catch(e){}
 function showNews(){paused=true;$('menu').classList.remove('on');$('news').classList.add('on')}
 $('newsOk').onclick=()=>{$('news').classList.remove('on');paused=false;try{localStorage.setItem(NEWSKEY,'1')}catch(e){}};
