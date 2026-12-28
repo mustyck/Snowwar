@@ -8,7 +8,7 @@ const SKY=[.73,.84,.91];
 
 const VS=`attribute vec3 p,n;uniform mat4 vp,m;varying vec3 vn,vw;
 void main(){vec4 w=m*vec4(p,1.);vw=w.xyz;vec3 a=m[0].xyz,b=m[1].xyz,d=m[2].xyz;vn=mat3(a/dot(a,a),b/dot(b,b),d/dot(d,d))*n;gl_Position=vp*w;}`;
-const FS=`precision mediump float;varying vec3 vn,vw;uniform vec3 c,sky,ring;uniform vec2 mid;uniform vec4 open0,open1,open2;uniform float alpha,glow;
+const FS=`precision mediump float;varying vec3 vn,vw;uniform vec3 c,sky,ring;uniform vec2 mid;uniform vec4 open0,open1,open2,open3;uniform float alpha,glow;
 float far(vec4 r){return length(max(abs(vw.xz-r.xy)-r.zw,0.));}
 void main(){vec3 n=normalize(vn);
  float sun=max(dot(n,normalize(vec3(-.45,.8,.4))),0.),h=n.y*.5+.5;
@@ -16,13 +16,13 @@ void main(){vec3 n=normalize(vn);
  col=mix(col,c,glow);
  float f=smoothstep(14.,30.,distance(vw.xz,mid))*.55;
  if(ring.z>0.)f=max(f,smoothstep(ring.z*.78,ring.z+.8,distance(vw.xz,ring.xy)));
- if(ring.z<=0.){float d=min(min(far(open0),far(open1)),far(open2));f=max(f,smoothstep(.4,4.,d)*.8);}
+ if(ring.z<=0.){float d=min(min(far(open0),far(open1)),min(far(open2),far(open3)));f=max(f,smoothstep(.3,2.8,d));}
  gl_FragColor=vec4(mix(col,sky,f),alpha);}`;
 const prog=gl.createProgram();
 for(const [t,s] of [[gl.VERTEX_SHADER,VS],[gl.FRAGMENT_SHADER,FS]]){const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);
   if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(o));gl.attachShader(prog,o)}
 gl.linkProgram(prog);gl.useProgram(prog);
-const LOC={};for(const k of ['vp','m','c','sky','ring','mid','open0','open1','open2','alpha','glow'])LOC[k]=gl.getUniformLocation(prog,k);
+const LOC={};for(const k of ['vp','m','c','sky','ring','mid','open0','open1','open2','open3','alpha','glow'])LOC[k]=gl.getUniformLocation(prog,k);
 const AP=gl.getAttribLocation(prog,'p'),AN=gl.getAttribLocation(prog,'n');
 gl.enableVertexAttribArray(AP);gl.enableVertexAttribArray(AN);
 
@@ -215,10 +215,7 @@ function badge(wx,wy,h,t,bg){const p=proj(wx,wy,h);ctx.font='800 14px system-ui'
   ctx.fillStyle=bg||'rgba(20,32,56,.85)';ctx.beginPath();ctx.roundRect(p.x-w/2,p.y-15,w,21,10);ctx.fill();ctx.fillStyle='#fff';ctx.fillText(t,p.x,p.y)}
 
 const seeded=(function(){let s=7;return ()=>(s=(s*16807)%2147483647)/2147483647})();
-const trees=[],rocks=[],drifts=[];
-const clear=(x,y)=>x<SHORE+140||(x<6320&&Math.abs(y-4700)<780)||
-  Math.abs(y-V.ana.y)<170||Math.hypot(x-GROVE.x,y-GROVE.y)<520||Object.values(FOREST).some(F=>Math.abs(x-F.x)<F.a&&Math.abs(y-F.y)<F.b)||(Math.abs(x-V.ana.x)<200&&y<FIRE.y);
-for(let y=300;y<H+300;y+=240)for(let x=SHORE+90;x<W+300;x+=240){const px=x+seeded()*120,py=y+seeded()*100,s=.75+seeded()*.55;if(!clear(px,py)&&seeded()<.8)trees.push([px,py,s])}
+const rocks=[],drifts=[];
 for(const F of Object.values(FOREST))for(const [i,j] of [[-.85,-.6],[.9,-.2],[-.9,.5],[.8,.75]])rocks.push([F.x+i*F.a,F.y+j*F.b]);
 for(let i=0;i<300;i++){const x=SHORE+90+seeded()*(W-SHORE),y=seeded()*(H+400)-200,s=.6+seeded()*1.8;if(!inside({x:5250,y:4700,a:900,b:650},{x,y},-80))drifts.push([x,y,s])}
 const near=(x,y,r)=>Math.abs(x-cam.x)<(r||1400)&&y-cam.y<1100&&cam.y-y<2000;
@@ -288,10 +285,12 @@ function draw(){
   gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
   gl.uniformMatrix4fv(LOC.vp,false,vp);gl.uniform3fv(LOC.sky,SKY);gl.uniform2f(LOC.mid,cam.x*U,cam.y*U);
   gl.uniform3f(LOC.ring,FIRE.x*U,FIRE.y*U,reveal<1?((S.phase?820:520)+reveal*reveal*4200)*U:0);
-  const F=FOREST.ana,top=F.y-F.b-100,bot=FIRE.y+500;
-  rectU(LOC.open0,{x:V.ana.x,y:(top+bot)/2,a:F.a+60,b:(bot-top)/2});
-  rectU(LOC.open1,fishStory()?{x:3650,y:4900,a:500,b:1100}:null);
-  rectU(LOC.open2,bearOpen()?{x:FOREST.ayi.x,y:2800,a:900,b:800}:null);
+  { const Y=V.ana,F=FOREST.ana,L=Y.x-Y.a,R0=Y.x+Y.a,T0=Y.y-Y.b,B=Y.y+Y.b,right=F.x+F.a,bot=FIRE.y+500;
+    const rect=(x0,y0,x1,y1)=>({x:(x0+x1)/2,y:(y0+y1)/2,a:(x1-x0)/2,b:(y1-y0)/2});
+    rectU(LOC.open0,rect(L-60,T0-90,R0+90,B+60));
+    rectU(LOC.open1,rect(fishStory()?SHORE-60:SOUTHX,B,right,bot));
+    rectU(LOC.open2,fishStory()?rect(DOCK.x0-150,F.y-F.b,L,bot):null);
+    rectU(LOC.open3,bearOpen()?rect(SHORE,FOREST.ayi.y-FOREST.ayi.b-100,right,T0):null); }
   // zemin, göl, yollar
   box('#dcebf3',(SHORE+W+600)/2,H/2,W+600-SHORE,H+1200,-.6,1.1);
   box('#4f93ad',SHORE-1500,H/2,3000,H+1200,-.55,1.05);
@@ -314,13 +313,13 @@ function draw(){
     if(fishStory()&&!S.brought&&!S.friend)at(SHORE-90,LOST.y+70,.6,()=>{rz(.5);boatModel()});
   }
   for(const p of prints)cube('#b9cfe0',p.x*U,.005,p.y*U,.22,.02,.3);
-  for(const [x,y,s] of trees)if(near(x,y))at(x,y,x,()=>tree(s));
+  for(const t of trees)if(near(t.x,t.y)){
+    if(t.dead)at(t.x,t.y,0,()=>{cyl('#795039',0,0,0,.22,.3);cyl('#d9b98c',0,.3,0,.17,.03)});
+    else{const k=t.hit>0?Math.sin(t.hit*60)*.09:0;at(t.x,t.y,t.x,()=>{rz(k);tree(t.s)})}}
   for(const [x,y] of rocks)if(near(x,y))at(x,y,x,()=>{blob(1.1);shape('rock','#8fa3b4',0,.35,0,1,.7,.85);shape('rock','#eef4f7',0,.78,0,.7,.3,.6)});
   if(S.phase===0){
     at(FIRE.x,FIRE.y,0,()=>{for(let i=0;i<9;i++){const a=i*.7;shape('rock',i%2?'#7b8894':'#98a5b0',Math.cos(a)*.85,.15,Math.sin(a)*.85,.3,.22,.3)}});
   }else at(FIRE.x,FIRE.y,0,campfire);
-  for(const w of woods)if(near(w.x,w.y)){const k=w.hit>0?Math.sin(w.hit*60)*.09:0;at(w.x,w.y,w.x,()=>{rz(k);tree(.6)})}
-  for(const w of stumps)if(near(w.x,w.y))at(w.x,w.y,0,()=>{cyl('#795039',0,0,0,.22,.3);cyl('#d9b98c',0,.3,0,.17,.03);push();move3(.4,0,.1);scl(.7);woodModel();pop()});
   at(FIRE.x-270,FIRE.y-40,0,tent);
   { // tek muhtar: girişte bekler, sonra kuyunun yanına yürür
     const c=chiefPos,go=heading(c,S.phase<2?0:undefined);if(near(c.x,c.y))at(c.x,c.y,c.ang,()=>personModel(c,'muhtar',go))}
