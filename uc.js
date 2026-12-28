@@ -155,6 +155,21 @@ function stallModel(half,roof){ // tezgâhtar arttıkça tezgâh uzar
   push();move3(0,3.6,-1.55);rx(.2);const n=Math.max(4,Math.round(w/.55)),s=(w+.4)/n;
   for(let i=0;i<n;i++)cube(i%2?'#f2ede4':roof,-(w+.4)/2+s*(i+.5),0,0,s,.14,1.1);cube('#eef4f7',0,.12,-.3,w+.5,.12,.45);pop();
 }
+function marketModel(half){ // tezgâhın arkasına dükkân binası
+  const w=half*2*U+.5;
+  cube('#c99c6b',0,1.5,-2.3,w,3,1.2);cube('#7b8894',0,.15,-2.3,w+.15,.3,1.35);
+  for(let x=-w/2+.7;x<w/2-.4;x+=1.3){cube('#fde68a',x,1.9,-1.68,.6,.6,.06);cube('#6d4632',x,1.9,-1.64,.07,.6,.03)}
+  for(const k of [-1,1])cube('#6d4632',k*w/2,1.7,-1.7,.22,3.4,.22);
+  push();move3(0,4.3,-2.3);for(const k of [-1,1]){push();move3(0,0,k*.55);rx(k*.55);cube('#a5434b',0,0,0,w+.4,.2,1.45);cube('#eef4f7',0,.16,0,w+.3,.12,1.3);pop()}pop();
+  cube('#3b2b22',0,3.55,-1.55,2.2,.7,.12);cube('#fbbf24',0,3.55,-1.47,1.8,.3,.04);
+}
+function workshopModel(){
+  scl(1.25);blob(2);cube('#8a6245',0,.95,-.2,2.4,1.9,1.5);cube('#4a3425',-.6,.6,.57,.6,1.2,.06);cube('#fde68a',.5,1.05,.57,.6,.5,.06);
+  push();move3(0,2.25,-.2);for(const k of [-1,1]){push();move3(k*.65,0,0);rz(-k*.55);cube('#4a5a6a',0,0,0,1.65,.16,1.8);cube('#eef4f7',0,.13,0,1.55,.1,1.7);pop()}pop();
+  cube('#7b8894',.8,2.7,-.5,.36,1,.36);const s=(T*.8)%1;ball('#e8edf2',.8+s*.3,3.3+s,-.5,.18+s*.22,.18+s*.22,.18+s*.22,.6*(1-s),.6);
+  for(const x of [1.5,2.3])cube('#795039',x,.7,.3,.12,1.4,.12);cube('#795039',1.9,1.4,.3,1,.1,.1);cube('#737d86',1.9,.95,.3,.7,.8,.06);
+  cyl('#8a5a36',-1.6,0,.4,.32,.75);cyl('#d9b98c',-1.6,.75,.4,.26,.06);
+}
 function fishModel(x,y,z){push();move3(x,y,z);ball('#5b8fb0',0,0,0,.3,.11,.13);ball('#d9ecf5',.04,-.04,0,.22,.08,.11);push();move3(-.33,0,0);rz(-1.57);cone('#3f6f8f',0,-.08,0,.13,.2);pop();ball('#1b2a44',.2,.04,.09,.03);pop()}
 function lodgeModel(){
   blob(3.2);cube('#8a6245',0,1.2,-.7,3.8,2.4,2);
@@ -282,6 +297,8 @@ function villageDraw(){
   if(expanded())HOUSES.forEach((p,i)=>site(p,S.house[i],HOUSEW,()=>{scl(1.35);houseModel(i)}));
   if(reached('hut'))site(HUT,S.hut,HUTW,hutModel);
   if(near(WELL.x,WELL.y))at(WELL.x,WELL.y,0,wellModel);
+  if(shopBuilt()&&near(WORKSHOP.x,WORKSHOP.y))at(WORKSHOP.x,WORKSHOP.y,0,workshopModel);
+  if(quarryOpen()&&near(PILE.x,PILE.y))at(PILE.x,PILE.y,0,()=>{for(let i=0;i<Math.min(18,Math.ceil(S.pile/10));i++)shape('rock','#9daab6',(i%3)*.45-.45,.2+Math.floor(i/6)*.3,(Math.floor(i/3)%2)*.45,.28,.22,.28)});
   for(const t of sites())if(t.mat&&near(t.p.x,t.p.y))at(t.p.x,t.p.y,0,()=>{if(t.res==='wood'){woodModel();move3(1,0,.3);woodModel()}else for(const [x,z] of [[0,0],[.7,.2],[.3,.6]])shape('rock','#9daab6',x,.25,z,.4,.32,.4)});
   if(near(FIREPIT.x,FIREPIT.y))at(FIREPIT.x,FIREPIT.y,0,()=>{scl(.7);campfire()});
   if(near(4480,4700))at(4480,4560,0,()=>{for(const [x,z] of [[0,0],[.7,.2],[.3,.7]]){cyl('#8a5a36',x,0,z,.32,.8);cyl('#d9b98c',x,.8,z,.26,.05)}});
@@ -339,7 +356,7 @@ function draw(){
   // tek tezgâh: açılan her ürünle büyür
   if(S.phase>=2&&near(STALL.x,STALL.y)){
     const s=STALL,half=stallHalf();
-    at(s.x,s.y,0,()=>{stallModel(half,'#b3424a');const cols=Math.floor(half*2*U/.6);let k=0;
+    at(s.x,s.y,0,()=>{stallModel(half,'#b3424a');if(isMarket())marketModel(half);const cols=Math.floor(half*2*U/.6);let k=0;
       for(const g of openGoods()){const n=Math.min(cols,ready(g)?S.stock[g]:S.setup[g]),item=g==='fish'?fishModel:meatModel;
         for(let i=0;i<n;i++){push();move3(-half*U+.35+(i%cols)*.6,1.38,k*.38-.25);if(g==='bear')scl(1.3);item(0,0,0);pop()}k++}});
     for(let i=0;i<S.clerks;i++)person({x:s.x+(i-(S.clerks-1)/2)*80,y:s.y-60},'kasiyer');
@@ -355,6 +372,10 @@ function draw(){
     const col=fisher?['#1f8a94','#4fb8c0']:h.job==='bear'?['#7a3d8a','#a866b8']:['#2f6fb0','#5a96cf'];
     at(h.x,h.y,h.ang,()=>hunterModel(h,col[0],col[1],go,h.atk/.22));
     stackDraw(h,h.carry,-.66,fisher?fishModel:meatModel)}
+  for(const m of miners){
+    const go=heading(m,m.t>0&&m.state===0?Math.PI:undefined);if(!near(m.x,m.y))continue;
+    at(m.x,m.y,m.ang,()=>{hunterModel(m,'#8a7a2f','#d4b93a',go,m.atk/.22);ball('#fbbf24',0,2.62,0,.46,.24,.44);ball('#fff7c2',0,2.62,.42,.1)});
+    stackDraw(m,Math.ceil(m.carry/5),-.66,(x,y,z)=>shape('rock','#9daab6',x,y,z,.24,.18,.24))}
   {const foe=hero.atk>0&&wolves.find(w=>dist(w,hero)<190);
     const movingNow=Math.hypot(stick.dx,stick.dy)>.15||keys.ArrowUp||keys.ArrowDown||keys.ArrowLeft||keys.ArrowRight;
     heading(hero,foe?Math.atan2(foe.x-hero.x,foe.y-hero.y):undefined);
@@ -378,6 +399,9 @@ function draw(){
     if(close(chiefPos,600)){badge(chiefPos.x,chiefPos.y,3.1,'Muhtar');const q=task();if(q.talk&&!S.talked[q.talk])mark(chiefPos.x+60,chiefPos.y,'!','#e8702a')}
     if(fishStory()&&!S.friend&&close(friend,700))mark(friend.x,friend.y,'!','#3a78a8');
     if(hutBuilt()&&close(HUT,600))badge(HUT.x,HUT.y,4.4,'İşçi kulübesi');
+    if(shopBuilt()&&close(WORKSHOP,600))badge(WORKSHOP.x,WORKSHOP.y,4.6,'Atölye');
+    if(quarryOpen()&&S.pile&&close(PILE,500))badge(PILE.x,PILE.y,1.6,'🪨 '+S.pile);
+    if(isMarket()&&close(STALL,600)){badge(STALL.x,STALL.y-160,5.6,'Market');if(shopBuilt()&&fillable()>=0)mark(STALL.x+stallHalf(),STALL.y,'!','#3fa866')}
     for(const t of sites())if(close(t.p,600))badge(t.p.x,t.p.y,2.6,t.name+(t.res==='stone'?' 🪨 ':' 🪵 ')+t.need,'#c2571a');
     if(quarryOpen()&&close(QUARRY,700))badge(QUARRY.x,QUARRY.y,3,'Taş ocağı');
     if(close(STALL,600)){
