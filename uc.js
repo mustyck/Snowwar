@@ -341,9 +341,19 @@ function vdepoModel(){ // köy deposu: ambar; seviye arttıkça genişler ve yü
   for(let i=0;i<Math.min(6,Math.ceil(S.stock.fish/20));i++)cube('#8a5a36',w/2+.4,.2+Math.floor(i/2)*.36,(i%2)*.45,.4,.34,.4);
   for(let i=0;i<Math.min(9,Math.ceil(S.vstone/30));i++)shape('rock','#9daab6',-w/2-.45,.18+Math.floor(i/3)*.28,(i%3)*.4-.3,.24,.2,.24);
 }
-function cartModel(k,full){ // nakliye arabası
+function horseModel(go){ // +z yönüne bakar; yürürken bacakları sallanır
+  const c='#8b5a32',d='#3b2517',a=go?Math.sin(T*11)*.45:0;
+  for(const [x,z,f] of [[-.22,-.42,1],[.22,-.42,-1],[-.22,.42,-1],[.22,.42,1]]){push();move3(x,.75,z);rx(a*f);cube(c,0,-.33,0,.16,.66,.18);cube(d,0,-.7,0,.19,.14,.22);pop()}
+  cube(c,0,1.02,0,.66,.58,1.3);
+  push();move3(0,1.25,.6);rx(.55);cube(c,0,.3,0,.3,.72,.34);cube(d,0,.34,-.2,.1,.72,.14);pop();
+  cube(c,0,1.86,1.12,.34,.34,.6);cube('#c99c6b',0,1.79,1.43,.28,.24,.14);
+  for(const x of [-.11,.11]){cube(c,x,2.1,.94,.09,.18,.09);ball('#1b1b1b',x*1.6,1.92,1.22,.045)}
+  push();move3(0,1.2,-.68);rx(.45);cube(d,0,-.3,0,.14,.62,.14);pop();
+}
+function cartModel(k,full,go){ // at arabası
+  blob(1.1);push();move3(0,0,1.95);blob(.8);horseModel(go);pop();
+  for(const x of [-.42,.42])cube('#6d4632',x,.75,1.35,.07,.07,1.6); // koşum okları
   blob(1);cube('#8a5a36',0,.65,0,1,.25,1.5);for(const x of [-.55,.55])for(const z of [-.45,.45]){push();move3(x,.35,z);rz(1.5708);cyl('#3b2b22',0,-.07,0,.35,.14);pop()}
-  cube('#6d4632',0,.65,1,.1,.1,.6);
   if(full)for(let i=0;i<6;i++){const x=(i%2)*.44-.22,z=Math.floor(i/2)*.42-.42;if(k==='fish'){push();move3(x,.95,z);scl(.8);fishModel(0,0,0);pop()}else shape('rock','#9daab6',x,.95,z,.26,.22,.26)}
 }
 function marketModel(){ // büyük market: çarşı binası, ortada kapı
@@ -444,7 +454,7 @@ function draw(){
     for(const t of stones)if(near(t.x,t.y))at(t.x,t.y,t.x,()=>{rz(t.hit>0?Math.sin(t.hit*60)*.09:0);blob(1);shape('rock','#8b98a5',0,.55,0,.9,.85,.8);shape('rock','#b8c4ce',.35,.95,.1,.45,.45,.45);cube('#fbbf24',-.3,.8,.65,.18,.14,.1)});
     if(near(MDEPO.x,MDEPO.y))at(MDEPO.x,MDEPO.y,0,mdepoModel);
     if(near(MCHIEF.x,MCHIEF.y))person(MCHIEF,'dede-kahve')}
-  for(const k in carts){const c=carts[k],go=heading(c);if(near(c.x,c.y))at(c.x,c.y,c.ang,()=>cartModel(k,!!S.inf[k]))}
+  for(const k in carts){const c=carts[k],go=heading(c);if(near(c.x,c.y))at(c.x,c.y,c.ang,()=>cartModel(k,!!S.inf[k],go))}
   for(const t of trees)if(near(t.x,t.y)){
     if(t.dead)at(t.x,t.y,0,()=>{cyl('#795039',0,0,0,.22,.3);cyl('#d9b98c',0,.3,0,.17,.03)});
     else{const k=t.hit>0?Math.sin(t.hit*60)*.09:0;at(t.x,t.y,t.x,()=>{rz(k);tree(t.s)})}}
