@@ -333,6 +333,18 @@ function mineScenery(){ // batıdaki maden: kayalık, ahşap ağız, vagon
   at(QUARRY.x-40,QUARRY.y-200,0,()=>{cube('#1f2730',0,.65,.05,1.1,1.3,.3);for(const x of [-.65,.65])cube('#6d4632',x,.8,.25,.22,1.6,.22);cube('#8a5a36',0,1.65,.25,1.7,.24,.26);cube('#eef4f7',0,1.82,.25,1.6,.1,.3);
     for(const x of [-.3,.3])cube('#4a3425',x,.03,1.4,.09,.06,2.4);cube('#4a4f57',0,.45,1.6,.8,.45,.6);shape('rock','#9daab6',0,.75,1.6,.35,.22,.25)});
 }
+function fhutModel(){ // ağ ve balık sırığı olan kıyı kulübesi
+  scl(1.15);houseModel(1);
+  for(const z of [-.5,.9])cube('#795039',1.6,.7,z,.1,1.4,.1);cube('#8a5a36',1.6,1.4,.2,.08,.08,1.6);
+  for(let i=0;i<4;i++){push();move3(1.6,1.05,-.3+i*.34);rx(1.5708);scl(.7);fishModel(0,0,0);pop()}
+}
+function depoModel(){ // balıkhane: açık sundurma ve sandıklar; seviye arttıkça büyür
+  const lv=S.lv.depo,w=2+.3*(lv-1);blob(w);
+  cube('#8a5a36',0,.1,0,w,.2,1.8);for(const x of [-w/2+.1,w/2-.1])for(const z of [-.8,.8])cube('#6d4632',x,.9,z,.16,1.6,.16);
+  gable(w+.3,2,1.65,.6,'#3f6a7a');
+  const n=Math.min(3+lv,Math.ceil(S.depo/(depoCap()/(3+lv))));
+  for(let i=0;i<n;i++){const x=-w/2+.45+(i%4)*.55,y=.38+Math.floor(i/4)*.36,z=.55;cube('#a8794e',x,y,z,.48,.34,.45);push();move3(x,y+.22,z);scl(.6);fishModel(0,0,0);pop()}
+}
 function villageDraw(){
   for(const r of VR)box('#dde6ee',r.x,r.y,r.a*2,r.b*2,-.04);
   box('#c4ced8',5000,(GATES.n.y+GATES.s.y)/2,120,GATES.s.y-GATES.n.y,-.015);box('#c4ced8',(GATES.w.x+GATES.e.x)/2,4700,GATES.e.x-GATES.w.x,110,-.014);
@@ -393,12 +405,17 @@ function draw(){
       box('#a8794e',(DOCK.x0+DOCK.x1)/2,DOCK.y,DOCK.x1-DOCK.x0,DOCK.h*2,-.01);
       for(let x=DOCK.x0+20;x<DOCK.x1;x+=55)box('#8a5a36',x,DOCK.y,6,DOCK.h*2,.02);
       for(let x=DOCK.x0;x<=DOCK.x1;x+=140)for(const k of [-1,1])cyl('#6d4632',x*U,-.3,(DOCK.y+k*DOCK.h)*U,.18,.9);
-      for(const [x,y,a] of [[3640,DOCK.y-190,1.4],[3590,DOCK.y+200,1.8]])if(near(x,y))at(x,y,a,boatModel);
+      for(const [x,y,a] of [[SHORE-260,DOCK.y-190,1.4],[SHORE-310,DOCK.y+200,1.8]])if(near(x,y))at(x,y,a,boatModel);
     }else for(let i=0;i<4;i++)cyl('#6d4632',(SHORE-60-i*120)*U,-.3,(DOCK.y+(i%2?70:-70))*U,.18,.7); // kırık iskele
     if(fishStory()&&!S.brought&&!S.friend)at(SHORE-90,LOST.y+70,.6,()=>{rz(.5);boatModel()});
   }
   for(const p of prints)cube('#b9cfe0',p.x*U,.005,p.y*U,.22,.02,.3);
   if(S.phase>0&&near(QUARRY.x,QUARRY.y))mineScenery();
+  if(fishStory()&&near(FHUT.x,FHUT.y))at(FHUT.x,FHUT.y,0,fhutModel);
+  if(fishStory()&&near(DEPO.x,DEPO.y)){const t=sites().find(t=>t.id==='depo');
+    if(S.lv.depo){at(DEPO.x,DEPO.y,0,depoModel);if(t)at(DEPO.x+130,DEPO.y+40,0,woodModel)}else if(t)site(DEPO,S.got.depo||0,t.n)}
+  for(const h of fishers){const go=heading(h,h.t>0&&h.state===0?-Math.PI/2:undefined);if(!near(h.x,h.y))continue;
+    at(h.x,h.y,h.ang,()=>hunterModel(h,'#1f8a94','#4fb8c0',go,h.atk/.22));stackDraw(h,Math.ceil(h.carry/3),-.66,fishModel)}
   if(quarryOpen()){
     for(const t of stones)if(near(t.x,t.y))at(t.x,t.y,t.x,()=>{if(t.dead){shape('rock','#7b8894',0,.1,0,.4,.16,.4)}else{rz(t.hit>0?Math.sin(t.hit*60)*.09:0);blob(1);shape('rock','#8b98a5',0,.55,0,.9,.85,.8);shape('rock','#b8c4ce',.35,.95,.1,.45,.45,.45);cube('#fbbf24',-.3,.8,.65,.18,.14,.1)}})}
   for(const t of trees)if(near(t.x,t.y)){
@@ -462,6 +479,8 @@ function draw(){
   if(S.phase>=2){
     if(close(chiefPos,600)){badge(chiefPos.x,chiefPos.y,3.1,'Muhtar');const q=task();if(q.talk&&!S.talked[q.talk])mark(chiefPos.x+60,chiefPos.y,'!','#e8702a')}
     if(fishStory()&&!S.friend&&close(friend,700))mark(friend.x,friend.y,'!','#3a78a8');
+    if(fishStory()&&close(FHUT,600))badge(FHUT.x,FHUT.y,4,'Balıkçı kulübesi');
+    if(S.lv.depo&&close(DEPO,700))badge(DEPO.x,DEPO.y,3.6,'Balıkhane 🐟 '+S.depo+'/'+depoCap()+(depoFull()?' DOLU!':''),depoFull()?'#c0392b':undefined);
     if(close(HALL,600))badge(HALL.x,HALL.y,S.lv.hall>=10?9:S.lv.hall>=9?7.4:S.lv.hall>=5?5:3,'Belediye Sv.'+S.lv.hall);
     if(hutBuilt()&&close(HUT,600))badge(HUT.x,HUT.y,4.4,'İşçi kulübesi Sv.'+S.lv.kulube);
     if(S.lv.oduncu&&close(ODUNCU,600))badge(ODUNCU.x,ODUNCU.y,3.6,'Oduncu'+(S.lumber?' 🪵 '+S.lumber:''));
