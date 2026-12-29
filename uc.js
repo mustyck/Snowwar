@@ -376,7 +376,7 @@ function villageDraw(){
     if(!near(g.x,g.y))continue;
     const someone=usable().includes(k)&&[hero,...hunters].some(o=>dist(o,g)<170);
     gateOpen[k]=(gateOpen[k]||0)+((someone?1:0)-(gateOpen[k]||0))*.2;
-    at(g.x,g.y,k==='w'||k==='e'?Math.PI/2:0,()=>gate(gateOpen[k]));
+    at(g.x,g.y,k==='w'||k==='e'||k==='m'?Math.PI/2:0,()=>gate(gateOpen[k]));
   }
   corners().forEach((t,i)=>{if(!near(t.x,t.y))return;at(t.x,t.y,0,()=>{if(i<S.towers){scl(1+.08*(S.tlv-1));towerModel(i)}else{for(const x of [-.6,.6])for(const z of [-.6,.6])cube('#795039',x,.6,z,.2,1.2,.2);cube('#a8794e',0,1.25,0,1.6,.14,1.6)}})});
   const list=sites(),going=id=>list.find(t=>t.id===id);
@@ -408,8 +408,8 @@ function draw(){
   { const F=FOREST.ana,right=F.x+F.a,bot=FIRE.y+500,E=FOREST.east,list=VR.map(r=>mk(r.x0-70,r.y0-90,r.x1+70,r.y1+70));
     list.push(mk(dockOpen()?SHORE-60:fishStory()?WESTEND:SOUTHX,5450,right,bot));
     if(fishStory())list.push(mk(dockOpen()?SHORE-60:WESTEND-60,F.y-F.b,4350,5450),dockOpen()?mk(DOCK.x0-150,F.y-F.b,SHORE,F.y+F.b):mk(4350,F.y-F.b,4350,F.y-F.b),mk(4350,F.y-F.b,4550,4250));
-    if(northOpen())list.push(mk(SHORE,FOREST.ayi.y-FOREST.ayi.b-100,right,3350));
-    if(eastOpen())list.push(mk(5650,E.y-E.b-80,E.x+E.a+80,E.y+E.b+80),mk(5450,E.y-E.b-80,5650,4250));
+    if(northOpen())list.push(mk(SHORE,FOREST.ayi.y-FOREST.ayi.b-100,right,3350),mk(5450,3200,right,4250));
+    if(eastOpen())list.push(mk(5650,E.y-E.b-80,E.x+E.a+80,E.y+E.b+80));
     const data=new Float32Array(48);for(let i=0;i<12;i++){const r=list[i];data.set(r?[r.x*U,r.y*U,r.a*U,r.b*U]:[-999,-999,0,0],i*4)}
     gl.uniform4fv(LOC.rc,data); }
   // zemin, göl, yollar
@@ -424,6 +424,8 @@ function draw(){
     box('#c4ced8',5000,(GATES.s.y+FIRE.y)/2,120,FIRE.y-GATES.s.y,-.012);
     box('#c4ced8',GATES.e.x+350,4700,700,120,-.012);
     villageDraw();
+    if(quarryOpen()){const g=GATES.m,x=g.x+350; // maden kapısından dağa giden yol
+      box('#c4ced8',(5000+x)/2,g.y,x-5000,110,-.011);box('#c4ced8',x,(2700+g.y)/2,110,g.y-2700+110,-.01)}
     if(dockOpen()){ // iskele ve kayıklar
       box('#a8794e',(DOCK.x0+DOCK.x1)/2,DOCK.y,DOCK.x1-DOCK.x0,DOCK.h*2,-.01);
       for(let x=DOCK.x0+20;x<DOCK.x1;x+=55)box('#8a5a36',x,DOCK.y,6,DOCK.h*2,.02);

@@ -33,8 +33,8 @@ const WARE={pelt:{ad:'Ayı postu',icon:'🐻',value:150},fur:{ad:'Kurt postu',ic
 const HUT={x:5960,y:5120},HOUSES=[{x:4790,y:3560},{x:5210,y:3560},{x:4790,y:3830},{x:5210,y:3830}];
 const GROVE={x:5650,y:5800},LOST={x:2150,y:4640};
 const woodMax=()=>100+10*(S.level-1); // odun ve taş sınırı seviyeyle büyür
-const GATES={n:{x:5000,y:3350},s:{x:5000,y:5450},w:{x:4350,y:4700},e:{x:5650,y:4700}};
-const SIDE={n:[0,-1],s:[0,1],w:[-1,0],e:[1,0]};
+const GATES={n:{x:5000,y:3350},s:{x:5000,y:5450},w:{x:4350,y:4700},e:{x:5650,y:4700},m:{x:5450,y:3800}};
+const SIDE={n:[0,-1],s:[0,1],w:[-1,0],e:[1,0],m:[1,0]};
 const KEEPER={x:5150,y:5570}; // muhtar ilk başta köy girişinde bekler
 const corners=()=>{const n=VR.includes(WINGS.n)?WINGS.n:CORE[1],b=VR.includes(WINGS.s)?WINGS.s:CORE[0];
   return [{x:n.x0+45,y:n.y0+45},{x:n.x1-45,y:n.y0+45},{x:b.x0+45,y:b.y1-45},{x:b.x1-45,y:b.y1-45}]};
@@ -108,6 +108,7 @@ const maxCrew=()=>Math.min(eastOpen()?15:bearOpen()?12:dockOpen()?8:5,3+3*S.lv.k
 function applyGrowth(){ // açılan görevlere göre köy kanatlanır, kapılar dışarı kayar
   const on={e:reached('woodyard'),n:S.lv.sur>=2,s:S.lv.sur>=3};
   VR=[...CORE,...Object.keys(WINGS).filter(k=>on[k]).map(k=>WINGS[k])];
+  GATES.m.x=on.n?5650:5450;
   if(isMarket()){STALL.x=MARKET.x;STALL.y=MARKET.y+140}
   GATES.s.y=on.s?5750:5450;GATES.e.x=on.e?6250:5650;
 }
@@ -137,7 +138,7 @@ function gain(n){
 }
 
 // ---------- Duvarlar ve yollar ----------
-const usable=()=>S.phase>=2?['s',...(fishStory()?['w']:[]),...(northOpen()?['n']:[]),...(eastOpen()?['e']:[])]:[];
+const usable=()=>S.phase>=2?['s',...(fishStory()?['w']:[]),...(northOpen()?['n']:[]),...(eastOpen()?['e']:[]),...(quarryOpen()?['m']:[])]:[];
 // açık bölgeler: köy + güney; batı balıkçı, kuzey ayı, doğu kaplan göreviyle açılır
 const SOUTHX=4100;
 function allowed(p){
@@ -146,6 +147,7 @@ function allowed(p){
   const F=FOREST.ana,right=F.x+F.a,E=FOREST.east;
   if(eastOpen()&&(p.x>=5650||(p.x>=5450&&p.y<4250))&&p.x<=E.x+E.a&&p.y>=E.y-E.b&&p.y<=E.y+E.b)return true;
   if(p.x>right)return false;
+  if(northOpen()&&p.x>=5450&&p.y<=4250&&p.y>=FOREST.ayi.y-FOREST.ayi.b)return true;
   if(p.y>=5450&&p.x>=(fishStory()?SHORE+20:SOUTHX))return true;
   if(fishStory()&&p.x>=(dockOpen()?SHORE+20:WESTEND)&&(p.x<=4350||(p.x<=4550&&p.y<4250))&&p.y>=F.y-F.b)return true;
   return northOpen()&&p.y<=3350&&p.y>=FOREST.ayi.y-FOREST.ayi.b;
@@ -198,18 +200,18 @@ function path(from,to){
   for(;;){let u=-1;for(let i=0;i<D.length;i++)if(!seen[i]&&D[i]<1e9&&(u<0||D[i]<D[u]))u=i;
     if(u<0)break;seen[u]=1;for(const [v,w] of adj[u])if(D[u]+w<D[v])D[v]=D[u]+w}
   let best=to,min=1e9;
-  pts.forEach((p,i)=>{const d=dist(from,p),v=d+D[i];if(d>8&&v<min&&clearLine(from,p)){min=v;best=p}});
+  pts.forEach((p,i)=>{const d=dist(from,p),v=d+D[i];if(d>1&&v<min&&clearLine(from,p)){min=v;best=p}});
   return best;
 }
 const memo=new WeakMap(); // yol yarım saniyede bir yeniden hesaplanır
-function route(from,to){
+function route(from,to,keep){ // keep: yürüyen, seçtiği ara noktaya varmadan fikir değiştirmez (ileri geri gidip gelmesin)
   const c=memo.get(from);
-  if(c&&T-c.t<.5&&dist(c.to,to)<60&&(!c.w||dist(from,c.w)>8))return c.w||to;
+  if(c&&dist(c.to,to)<60&&(!c.w||dist(from,c.w)>1)&&(T-c.t<.5||keep&&c.w))return c.w||to;
   const w=path(from,to);memo.set(from,{t:T,to:{x:to.x,y:to.y},w:w===to?null:w});return w;
 }
 function walkTo(o,to,speed,dt){
-  const w=route(o,to),d=dist(o,w);
-  if(d<1)return dist(o,to)<12;
+  const w=route(o,to,true),d=dist(o,w);
+  if(d<=1)return dist(o,to)<12;
   const s=Math.min(d,speed*dt),dx=(w.x-o.x)/d*s,dy=(w.y-o.y)/d*s;
   o.x+=dx;o.y+=dy;face(o,dx,dy);o.walk+=dt*11;return false;
 }
@@ -247,7 +249,7 @@ const trees=[];
 {let k=7;const rnd=()=>(k=(k*16807)%2147483647)/2147483647;
   const add=(x,y,z)=>trees.push({x,y,s:z,hp:3,hit:0,dead:0});
   const nearFire=(x,y)=>Math.hypot(x-FIRE.x,y-FIRE.y)<620||(Math.abs(x-FIRE.x)<650&&y>FIRE.y-100&&y<FIRE.y+1000); // ateşin önü açık
-  const clear=(x,y)=>x<SHORE+140||(x>4000&&x<6300&&y>3100&&y<5900)||(x<6320&&Math.abs(y-4700)<780)||Math.abs(y-4700)<170||Math.hypot(x-GROVE.x,y-GROVE.y)<520||(x<FHUT.x+320&&y>4150&&y<5300)||
+  const clear=(x,y)=>(x>5600&&x<6400&&y>2400&&y<4300)||x<SHORE+140||(x>4000&&x<6300&&y>3100&&y<5900)||(x<6320&&Math.abs(y-4700)<780)||Math.abs(y-4700)<170||Math.hypot(x-GROVE.x,y-GROVE.y)<520||(x<FHUT.x+320&&y>4150&&y<5300)||
     Object.values(FOREST).some(F=>Math.abs(x-F.x)<F.a&&Math.abs(y-F.y)<F.b)||(Math.abs(x-5000)<200&&y<FIRE.y)||nearFire(x,y)||Math.hypot(x-QUARRY.x,y-QUARRY.y)<600||(x>QUARRY.x-500&&x<QUARRY.x+450&&y>QUARRY.y&&y<3400);
   for(let y=300;y<H+300;y+=240)for(let x=SHORE+90;x<W+300;x+=240){const px=x+rnd()*120,py=y+rnd()*100,z=.75+rnd()*.55;if(!clear(px,py)&&rnd()<.8)add(px,py,z)}
   // ateşin yanı ve arkası
@@ -443,7 +445,7 @@ function transport(dt){
     }else walkTo(c,{x:R.from.x,y:R.from.y+130},speed,dt);
   }
 }
-// ---------- Maden: kayalar hiç bitmez, her vuruşta çantanın onda biri ----------
+// ---------- Maden: kayalar hiç bitmez, her vuruşta 5 taş ----------
 const stones=[[-170,90],[-70,150],[40,170],[150,120],[-10,60]].map(([x,y])=>({x:QUARRY.x+x,y:QUARRY.y+y,hit:0}));
 const liveStone=()=>stones.slice().sort((a,b)=>dist(a,hero)-dist(b,hero))[0];
 function mining(dt,still){
@@ -451,7 +453,7 @@ function mining(dt,still){
   if(!quarryOpen()||!still||hero.cool>0||S.stone>=woodMax()||wolves.some(w=>dist(w,hero)<130))return;
   const t=stones.find(t=>dist(t,hero)<150);if(!t)return;
   hero.cool=.5;hero.atk=.22;t.hit=.2;shake=7;ses('hit');face(hero,t.x-hero.x,t.y-hero.y);burst(t.x,t.y-50,'#8fa3b4',9);
-  const n=Math.min(woodMax()-S.stone,Math.max(10,Math.ceil(woodMax()/10)));S.stone+=n;fly(t,hero,'stone');say(t.x,t.y-150,'+'+n+' 🪨');
+  const n=Math.min(woodMax()-S.stone,5);S.stone+=n;fly(t,hero,'stone');say(t.x,t.y-150,'+'+n+' 🪨');
 }
 // köy deposunun yanında arsa taş istiyorsa çantaya yüklenir
 let vt=0;
@@ -876,7 +878,7 @@ function offline(){
 }
 const soundText=()=>$('sound').textContent=muted?'🔇 Ses kapalı':'🔊 Ses açık';
 $('sound').onclick=()=>{muted=!muted;sesAc();try{localStorage.setItem('snowwar.ses',muted?'0':'1')}catch(e){}soundText()};soundText();
-const NEWSKEY='snowwar.yenilik28';
+const NEWSKEY='snowwar.yenilik29';
 let seen=null;try{seen=localStorage.getItem(NEWSKEY)}catch(e){}
 function showNews(){paused=true;$('menu').classList.remove('on');$('news').classList.add('on')}
 $('newsOk').onclick=()=>{$('news').classList.remove('on');paused=false;try{localStorage.setItem(NEWSKEY,'1')}catch(e){}};
@@ -889,7 +891,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
 addEventListener('pagehide',save);
 
 // Yeni sürüm yayınlanınca oyun kendisi haber verir (telefonda eski sayfa kalmasın)
-const SURUM=28;let yeni=0;
+const SURUM=29;let yeni=0;
 function surumBak(){
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.v>SURUM){yeni=j.v;$('update').hidden=false}}).catch(()=>{});
 }
