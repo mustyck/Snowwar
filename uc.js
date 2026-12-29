@@ -8,7 +8,7 @@ const SKY=[.73,.84,.91];
 
 const VS=`attribute vec3 p,n;uniform mat4 vp,m;varying vec3 vn,vw;
 void main(){vec4 w=m*vec4(p,1.);vw=w.xyz;vec3 a=m[0].xyz,b=m[1].xyz,d=m[2].xyz;vn=mat3(a/dot(a,a),b/dot(b,b),d/dot(d,d))*n;gl_Position=vp*w;}`;
-const FS=`precision mediump float;varying vec3 vn,vw;uniform vec3 c,sky,ring;uniform vec2 mid;uniform vec4 open0,open1,open2,open3,open4;uniform float alpha,glow;
+const FS=`precision mediump float;varying vec3 vn,vw;uniform vec3 c,sky,ring;uniform vec2 mid;uniform vec4 rc[12];uniform float alpha,glow;
 float far(vec4 r){return length(max(abs(vw.xz-r.xy)-r.zw,0.));}
 void main(){vec3 n=normalize(vn);
  float sun=max(dot(n,normalize(vec3(-.45,.8,.4))),0.),h=n.y*.5+.5;
@@ -16,13 +16,14 @@ void main(){vec3 n=normalize(vn);
  col=mix(col,c,glow);
  float f=smoothstep(14.,30.,distance(vw.xz,mid))*.55;
  if(ring.z>0.)f=max(f,smoothstep(ring.z*.78,ring.z+.8,distance(vw.xz,ring.xy)));
- if(ring.z<=0.){float d=min(min(min(far(open0),far(open1)),min(far(open2),far(open3))),far(open4));f=max(f,smoothstep(.3,2.8,d));}
+ if(ring.z<=0.){float d=1000.;for(int i=0;i<12;i++)d=min(d,far(rc[i]));f=max(f,smoothstep(.3,2.8,d));}
  gl_FragColor=vec4(mix(col,sky,f),alpha);}`;
 const prog=gl.createProgram();
 for(const [t,s] of [[gl.VERTEX_SHADER,VS],[gl.FRAGMENT_SHADER,FS]]){const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);
   if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(o));gl.attachShader(prog,o)}
 gl.linkProgram(prog);gl.useProgram(prog);
-const LOC={};for(const k of ['vp','m','c','sky','ring','mid','open0','open1','open2','open3','open4','alpha','glow'])LOC[k]=gl.getUniformLocation(prog,k);
+const LOC={};for(const k of ['vp','m','c','sky','ring','mid','alpha','glow'])LOC[k]=gl.getUniformLocation(prog,k);
+LOC.rc=gl.getUniformLocation(prog,'rc[0]');
 const AP=gl.getAttribLocation(prog,'p'),AN=gl.getAttribLocation(prog,'n');
 gl.enableVertexAttribArray(AP);gl.enableVertexAttribArray(AN);
 
@@ -250,7 +251,7 @@ function badge(wx,wy,h,t,bg){const p=proj(wx,wy,h);ctx.font='800 14px system-ui'
 const seeded=(function(){let s=7;return ()=>(s=(s*16807)%2147483647)/2147483647})();
 const rocks=[],drifts=[];
 for(const F of Object.values(FOREST))for(const [i,j] of [[-.85,-.6],[.9,-.2],[-.9,.5],[.8,.75]])rocks.push([F.x+i*F.a,F.y+j*F.b]);
-for(let i=0;i<300;i++){const x=SHORE+90+seeded()*(W-SHORE),y=seeded()*(H+400)-200,s=.6+seeded()*1.8;if(!inside({x:5250,y:4700,a:900,b:650},{x,y},-80))drifts.push([x,y,s])}
+for(let i=0;i<300;i++){const x=SHORE+90+seeded()*(W-SHORE),y=seeded()*(H+400)-200,s=.6+seeded()*1.8;if(!inside({x:5175,y:4650,a:1100,b:1200},{x,y}))drifts.push([x,y,s])}
 const near=(x,y,r)=>Math.abs(x-cam.x)<(r||1400)&&y-cam.y<1100&&cam.y-y<2000;
 
 function heading(o,fallback){ // yürüdüğü yöne döner
@@ -260,18 +261,17 @@ function heading(o,fallback){ // yürüdüğü yöne döner
   if(want!==undefined){const d=Math.atan2(Math.sin(want-o.ang),Math.cos(want-o.ang));o.ang+=d*.3}
   return go;
 }
-function wallDraw(){ // sivri kazıklı sur
-  const Y=V.ana,gs=Object.values(GATES.ana);
-  const v=[[Y.x-Y.a,Y.y-Y.b],[Y.x+Y.a,Y.y-Y.b],[Y.x+Y.a,Y.y+Y.b],[Y.x-Y.a,Y.y+Y.b]];
-  for(let e=0;e<4;e++){const a=v[e],b=v[(e+1)%4],total=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.round(total/50);
-    for(let i=0;i<n;i++){const x=a[0]+(b[0]-a[0])*(i+.5)/n,y=a[1]+(b[1]-a[1])*(i+.5)/n;
-      if(Math.abs(x-cam.x)>800||y-cam.y>800||cam.y-y>1600||gs.some(g=>Math.hypot(g.x-x,g.y-y)<140))continue;
-      const lv=wallLv();
-      if(wallBroken()&&e===2&&i%3<2){push();move3(x*U,0,y*U);rz(i%2?.7:-.5);cyl('#6d4632',0,0,0,.3,.45+i%3*.3);pop();continue}
-      if(lv>=4){const sx=e%2?.55:52*U,sz=e%2?52*U:.55;cube(i%2?'#8b98a5':'#9daab6',x*U,.95,y*U,sx,1.9,sz);if(i%2)cube('#c4ced8',x*U,2.08,y*U,sx*.8,.36,sz*.8);continue}
+function wallDraw(){ // sivri kazıklı sur: köy parçalarının dış kenarları
+  const gs=usable().map(k=>GATES[k]),lv=wallLv(),bottom=GATES.s.y;
+  for(const r of VR)for(const [ax,ay,bx,by,ox,oy] of [[r.x0,r.y0,r.x1,r.y0,0,-1],[r.x1,r.y0,r.x1,r.y1,1,0],[r.x1,r.y1,r.x0,r.y1,0,1],[r.x0,r.y1,r.x0,r.y0,-1,0]]){
+    const n=Math.round(Math.hypot(bx-ax,by-ay)/50),side=ox!==0;
+    for(let i=0;i<n;i++){const x=ax+(bx-ax)*(i+.5)/n,y=ay+(by-ay)*(i+.5)/n;
+      if(inVil({x:x+ox*14,y:y+oy*14})||Math.abs(x-cam.x)>800||y-cam.y>800||cam.y-y>1600||gs.some(g=>Math.hypot(g.x-x,g.y-y)<140))continue;
+      if(wallBroken()&&oy===1&&y>=bottom-5&&i%3<2){push();move3(x*U,0,y*U);rz(i%2?.7:-.5);cyl('#6d4632',0,0,0,.3,.45+i%3*.3);pop();continue}
+      if(lv>=4){const sx=side?.55:52*U,sz=side?52*U:.55;cube(i%2?'#8b98a5':'#9daab6',x*U,.95,y*U,sx,1.9,sz);if(i%2)cube('#c4ced8',x*U,2.08,y*U,sx*.8,.36,sz*.8);continue}
       const h=1.2+.35*lv;cyl(i%2?'#8a5a36':'#7d5031',x*U,0,y*U,.34,h);cone('#d9b98c',x*U,h,y*U,.34,.45);
-      if(lv>=2)cube('#4a3425',x*U,h*.65,y*U,e%2?.74:52*U,.16,e%2?52*U:.74);
-      if(lv>=3)cube('#3b4650',x*U,h*.28,y*U,e%2?.76:52*U,.14,e%2?52*U:.76)}}
+      if(lv>=2)cube('#4a3425',x*U,h*.65,y*U,side?.74:52*U,.16,side?52*U:.74);
+      if(lv>=3)cube('#3b4650',x*U,h*.28,y*U,side?.76:52*U,.14,side?52*U:.76)}}
 }
 function towerModel(i){
   blob(1.3);for(const x of [-.6,.6])for(const z of [-.6,.6])cube('#795039',x,1.3,z,.18,2.6,.18);
@@ -282,7 +282,6 @@ function towerModel(i){
 }
 function stackDraw(o,n,back,item){at(o.x,o.y,o.ang,()=>{for(let i=0;i<Math.min(n,15);i++)item(i%2?.03:-.03,1.05+i*.22,back)})}
 const gateOpen={};
-function rectU(loc,Y){if(Y)gl.uniform4f(loc,Y.x*U,Y.y*U,Y.a*U,Y.b*U);else gl.uniform4f(loc,-999,-999,0,0)}
 const box=(c,x,y,w,d,h,l)=>cube(c,x*U,h,y*U,w*U,l||.04,d*U);
 const person=(p,kind,ang)=>at(p.x,p.y,ang||0,()=>personModel({x:p.x,y:p.y,walk:0},kind,false));
 function mark(x,y,t,col){const p=proj(x,y,3.4+Math.sin(T*4)*.15);ctx.fillStyle=col;ctx.beginPath();ctx.arc(p.x,p.y,13,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.font='900 17px system-ui';ctx.textAlign='center';ctx.fillText(t,p.x,p.y+6)}
@@ -297,26 +296,36 @@ function site(p,done,need,roofed){ // arsa: odun geldikçe temel yükselir
 function hutModel(){
   scl(1.3);houseModel(2);cube('#8a5a36',1.5,.9,.9,.12,1.8,.12);cube('#e8702a',1.5,1.9,.9,.9,.6,.08);cube('#dfe6ee',1.5,1.9,.96,.12,.4,.04);cube('#dfe6ee',1.5,2.02,.96,.34,.14,.05);
 }
+function oduncuModel(){
+  scl(1.1);houseModel(1);push();move3(1.6,0,.6);woodModel();pop();cyl('#8a5a36',-1.6,0,.8,.34,.55);cube('#795039',-1.6,.95,.8,.1,.8,.1);cube('#cfd8e0',-1.45,1.25,.8,.3,.24,.08);
+}
 function villageDraw(){
-  const Y=V.ana;
-  box('#dde6ee',Y.x,Y.y,Y.a*2,Y.b*2,-.04);
-  box('#c4ced8',5000,Y.y,120,Y.b*2,-.015);box('#c4ced8',Y.x,Y.y,Y.a*2,110,-.014);
+  for(const r of VR)box('#dde6ee',r.x,r.y,r.a*2,r.b*2,-.04);
+  box('#c4ced8',5000,(GATES.n.y+GATES.s.y)/2,120,GATES.s.y-GATES.n.y,-.015);box('#c4ced8',(GATES.w.x+GATES.e.x)/2,4700,GATES.e.x-GATES.w.x,110,-.014);
   wallDraw();
-  for(const [k,g] of Object.entries(GATES.ana)){
+  for(const k of usable().length?usable():['s']){const g=GATES[k];
     if(!near(g.x,g.y))continue;
     const someone=usable().includes(k)&&[hero,...hunters].some(o=>dist(o,g)<170);
     gateOpen[k]=(gateOpen[k]||0)+((someone?1:0)-(gateOpen[k]||0))*.2;
     at(g.x,g.y,k==='w'||k==='e'?Math.PI/2:0,()=>gate(gateOpen[k]));
   }
-  corners().forEach((t,i)=>{if(!near(t.x,t.y))return;at(t.x,t.y,0,()=>{if(i<S.towers)towerModel(i);else{for(const x of [-.6,.6])for(const z of [-.6,.6])cube('#795039',x,.6,z,.2,1.2,.2);cube('#a8794e',0,1.25,0,1.6,.14,1.6)}})});
-  if(expanded())HOUSES.forEach((p,i)=>site(p,S.house[i],HOUSEW,()=>{scl(1.35);houseModel(i)}));
-  if(reached('hut'))site(HUT,S.hut,HUTW,hutModel);
+  corners().forEach((t,i)=>{if(!near(t.x,t.y))return;at(t.x,t.y,0,()=>{if(i<S.towers){scl(1+.08*(S.tlv-1));towerModel(i)}else{for(const x of [-.6,.6])for(const z of [-.6,.6])cube('#795039',x,.6,z,.2,1.2,.2);cube('#a8794e',0,1.25,0,1.6,.14,1.6)}})});
+  const list=sites(),going=id=>list.find(t=>t.id===id);
+  // çadırlar zamanla eve döner
+  HOUSES.forEach((p,i)=>{if(!near(p.x,p.y))return;const t=i===S.lv.house&&going('house');
+    if(i<S.lv.house)at(p.x,p.y,0,()=>{scl(1.35);houseModel(i%2)});
+    else if(t&&S.got.house)site(p,S.got.house,t.n);
+    else at(p.x,p.y,0,()=>{scl(.85);tent()})});
+  for(const [id,model] of [['oduncu',oduncuModel],['kulube',hutModel]]){const p=PROJ[id].p,t=going(id);
+    if(S.lv[id]){if(near(p.x,p.y))at(p.x,p.y,0,model)}else if(t)site(p,S.got[id]||0,t.n)}
+  if(going('shop'))site(WORKSHOP,S.got.shop||0,going('shop').n);
+  if(S.lv.oduncu&&S.lumber&&near(LUMBER.x,LUMBER.y))at(LUMBER.x,LUMBER.y,0,()=>{for(let i=0;i<Math.min(20,Math.ceil(S.lumber/20));i++)cube(i%2?'#8a5a36':'#9c6a42',(i%2)*.1,.15+Math.floor(i/4)*.26,(i%4)*.3-.45,1.1,.24,.26)});
   if(near(WELL.x,WELL.y))at(WELL.x,WELL.y,0,wellModel);
   if(shopBuilt()&&near(WORKSHOP.x,WORKSHOP.y))at(WORKSHOP.x,WORKSHOP.y,0,workshopModel);
   if(quarryOpen()&&near(PILE.x,PILE.y))at(PILE.x,PILE.y,0,()=>{for(let i=0;i<Math.min(18,Math.ceil(S.pile/10));i++)shape('rock','#9daab6',(i%3)*.45-.45,.2+Math.floor(i/6)*.3,(Math.floor(i/3)%2)*.45,.28,.22,.28)});
-  for(const t of sites())if(t.mat&&near(t.p.x,t.p.y))at(t.p.x,t.p.y,0,()=>{if(t.res==='wood'){woodModel();move3(1,0,.3);woodModel()}else for(const [x,z] of [[0,0],[.7,.2],[.3,.6]])shape('rock','#9daab6',x,.25,z,.4,.32,.4)});
+  for(const t of list)if((t.id==='ev'||t.id==='sur'||t.id==='repair'||t.id==='kulube'&&S.lv.kulube)&&near(t.p.x,t.p.y))at(t.p.x,t.p.y+(t.id==='kulube'?110:0),0,()=>{if(t.res==='wood'){woodModel();move3(1,0,.3);woodModel()}else for(const [x,z] of [[0,0],[.7,.2],[.3,.6]])shape('rock','#9daab6',x,.25,z,.4,.32,.4)});
   if(near(FIREPIT.x,FIREPIT.y))at(FIREPIT.x,FIREPIT.y,0,()=>{scl(.7);campfire()});
-  if(near(4480,4700))at(4480,4560,0,()=>{for(const [x,z] of [[0,0],[.7,.2],[.3,.7]]){cyl('#8a5a36',x,0,z,.32,.8);cyl('#d9b98c',x,.8,z,.26,.05)}});
+  if(near(4560,4400))at(4560,4400,0,()=>{for(const [x,z] of [[0,0],[.7,.2],[.3,.7]]){cyl('#8a5a36',x,0,z,.32,.8);cyl('#d9b98c',x,.8,z,.26,.05)}});
 }
 
 function draw(){
@@ -326,13 +335,13 @@ function draw(){
   gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
   gl.uniformMatrix4fv(LOC.vp,false,vp);gl.uniform3fv(LOC.sky,SKY);gl.uniform2f(LOC.mid,cam.x*U,cam.y*U);
   gl.uniform3f(LOC.ring,FIRE.x*U,FIRE.y*U,reveal<1?((S.phase?820:520)+reveal*reveal*4200)*U:0);
-  { const Y=V.ana,F=FOREST.ana,L=Y.x-Y.a,R0=Y.x+Y.a,T0=Y.y-Y.b,B=Y.y+Y.b,right=F.x+F.a,bot=FIRE.y+500;
-    const rect=(x0,y0,x1,y1)=>({x:(x0+x1)/2,y:(y0+y1)/2,a:(x1-x0)/2,b:(y1-y0)/2});
-    rectU(LOC.open0,rect(L-60,T0-90,R0+90,B+60));
-    rectU(LOC.open1,rect(fishStory()?SHORE-60:SOUTHX,B,right,bot));
-    rectU(LOC.open2,fishStory()?rect(DOCK.x0-150,F.y-F.b,L,bot):null);
-    rectU(LOC.open3,bearOpen()?rect(SHORE,FOREST.ayi.y-FOREST.ayi.b-100,right,T0):null);
-    const E=FOREST.east;rectU(LOC.open4,eastOpen()?rect(R0,E.y-E.b-80,E.x+E.a+80,E.y+E.b+80):null); }
+  { const F=FOREST.ana,right=F.x+F.a,bot=FIRE.y+500,E=FOREST.east,list=VR.map(r=>mk(r.x0-70,r.y0-90,r.x1+70,r.y1+70));
+    list.push(mk(fishStory()?SHORE-60:SOUTHX,5500,right,bot));
+    if(fishStory())list.push(mk(SHORE-60,F.y-F.b,4450,5500),mk(DOCK.x0-150,F.y-F.b,SHORE,F.y+F.b),mk(4450,F.y-F.b,4600,4300));
+    if(bearOpen())list.push(mk(SHORE,FOREST.ayi.y-FOREST.ayi.b-100,right,3800));
+    if(eastOpen())list.push(mk(5700,E.y-E.b-80,E.x+E.a+80,E.y+E.b+80),mk(5450,E.y-E.b-80,5700,4300));
+    const data=new Float32Array(48);for(let i=0;i<12;i++){const r=list[i];data.set(r?[r.x*U,r.y*U,r.a*U,r.b*U]:[-999,-999,0,0],i*4)}
+    gl.uniform4fv(LOC.rc,data); }
   // zemin, göl, yollar
   box('#dcebf3',(SHORE+W+600)/2,H/2,W+600-SHORE,H+1200,-.6,1.1);
   box('#4f93ad',SHORE-1500,H/2,3000,H+1200,-.55,1.05);
@@ -340,11 +349,10 @@ function draw(){
   for(let i=0;i<9;i++){const x=SHORE-800+(i*197)%420,y=DOCK.y-1100+i*290;if(near(x,y)&&Math.abs(y-DOCK.y)>200)shape('cyl','#e8f4fa',x*U,-.08,y*U,1+i%3*.5,.1,1+i%3*.4)}
   for(const [x,y,r] of drifts)if(near(x,y))ball('#e3eef5',x*U,-.13,y*U,r*.9,.15,r*.6);
   if(S.phase>0){
-    const A=V.ana;
-    box('#c4ced8',(SHORE+A.x-A.a)/2,A.y,A.x-A.a-SHORE,130,-.012);
-    box('#c4ced8',5000,(FOREST.ayi.y+A.y-A.b)/2,130,A.y-A.b-FOREST.ayi.y,-.012);
-    box('#c4ced8',5000,(A.y+A.b+FIRE.y)/2,120,FIRE.y-A.y-A.b,-.012);
-    box('#c4ced8',A.x+A.a+350,A.y,700,120,-.012);
+    box('#c4ced8',(SHORE+GATES.w.x)/2,4700,GATES.w.x-SHORE,130,-.012);
+    box('#c4ced8',5000,(FOREST.ayi.y+GATES.n.y)/2,130,GATES.n.y-FOREST.ayi.y,-.012);
+    box('#c4ced8',5000,(GATES.s.y+FIRE.y)/2,120,FIRE.y-GATES.s.y,-.012);
+    box('#c4ced8',GATES.e.x+350,4700,700,120,-.012);
     villageDraw();
     if(dockOpen()){ // iskele ve kayıklar
       box('#a8794e',(DOCK.x0+DOCK.x1)/2,DOCK.y,DOCK.x1-DOCK.x0,DOCK.h*2,-.01);
@@ -388,6 +396,10 @@ function draw(){
     const col=fisher?['#1f8a94','#4fb8c0']:h.job==='bear'?['#7a3d8a','#a866b8']:['#2f6fb0','#5a96cf'];
     at(h.x,h.y,h.ang,()=>hunterModel(h,col[0],col[1],go,h.atk/.22));
     stackDraw(h,h.carry,-.66,fisher?fishModel:meatModel)}
+  for(const c of cutters){
+    const go=heading(c,c.t>0&&c.state===0?Math.PI:undefined);if(!near(c.x,c.y))continue;
+    at(c.x,c.y,c.ang,()=>hunterModel(c,'#3d7a4a','#62a56f',go,c.atk/.22));
+    stackDraw(c,Math.ceil(c.carry/5),-.66,(x,y,z)=>cube('#8a5a36',x,y,z,.7,.18,.2))}
   for(const m of miners){
     const go=heading(m,m.t>0&&m.state===0?Math.PI:undefined);if(!near(m.x,m.y))continue;
     at(m.x,m.y,m.ang,()=>{hunterModel(m,'#8a7a2f','#d4b93a',go,m.atk/.22);ball('#fbbf24',0,2.62,0,.46,.24,.44);ball('#fff7c2',0,2.62,.42,.1)});
@@ -414,7 +426,8 @@ function draw(){
   if(S.phase>=2){
     if(close(chiefPos,600)){badge(chiefPos.x,chiefPos.y,3.1,'Muhtar');const q=task();if(q.talk&&!S.talked[q.talk])mark(chiefPos.x+60,chiefPos.y,'!','#e8702a')}
     if(fishStory()&&!S.friend&&close(friend,700))mark(friend.x,friend.y,'!','#3a78a8');
-    if(hutBuilt()&&close(HUT,600))badge(HUT.x,HUT.y,4.4,'İşçi kulübesi');
+    if(hutBuilt()&&close(HUT,600))badge(HUT.x,HUT.y,4.4,'İşçi kulübesi Sv.'+S.lv.kulube);
+    if(S.lv.oduncu&&close(ODUNCU,600))badge(ODUNCU.x,ODUNCU.y,3.6,'Oduncu'+(S.lumber?' 🪵 '+S.lumber:''));
     if(shopBuilt()&&close(WORKSHOP,600))badge(WORKSHOP.x,WORKSHOP.y,4.6,'Atölye');
     if(quarryOpen()&&S.pile&&close(PILE,500))badge(PILE.x,PILE.y,1.6,'🪨 '+S.pile);
     if(isMarket()&&close(STALL,600)){badge(STALL.x,STALL.y-160,5.6,'Market');if(shopBuilt()&&fillable()>=0)mark(STALL.x+stallHalf(),STALL.y,'!','#3fa866')}
