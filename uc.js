@@ -409,7 +409,7 @@ function draw(){
     }
   }
   for(const p of prints)cube('#b9cfe0',p.x*U,.005,p.y*U,.22,.02,.3);
-  if(S.phase>0&&near(QUARRY.x,QUARRY.y))mineScenery();
+  if(quarryOpen()&&near(QUARRY.x,QUARRY.y))mineScenery();
   if(dockOpen()&&near(FHUT.x,FHUT.y))at(FHUT.x,FHUT.y,0,fhutModel);
   if(dockOpen()&&near(DEPO.x,DEPO.y)){const t=sites().find(t=>t.id==='depo');
     at(DEPO.x,DEPO.y,0,depoModel);if(t)at(DEPO.x+130,DEPO.y+40,0,woodModel)}

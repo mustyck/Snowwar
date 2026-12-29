@@ -182,18 +182,18 @@ function path(from,to){
   for(;;){let u=-1;for(let i=0;i<D.length;i++)if(!seen[i]&&D[i]<1e9&&(u<0||D[i]<D[u]))u=i;
     if(u<0)break;seen[u]=1;for(const [v,w] of adj[u])if(D[u]+w<D[v])D[v]=D[u]+w}
   let best=to,min=1e9;
-  pts.forEach((p,i)=>{const d=dist(from,p),v=d+D[i];if(d>5&&v<min&&clearLine(from,p)){min=v;best=p}});
+  pts.forEach((p,i)=>{const d=dist(from,p),v=d+D[i];if(d>8&&v<min&&clearLine(from,p)){min=v;best=p}});
   return best;
 }
 const memo=new WeakMap(); // yol yarım saniyede bir yeniden hesaplanır
 function route(from,to){
   const c=memo.get(from);
-  if(c&&T-c.t<.5&&dist(c.to,to)<60&&(!c.w||dist(from,c.w)>5))return c.w||to;
+  if(c&&T-c.t<.5&&dist(c.to,to)<60&&(!c.w||dist(from,c.w)>8))return c.w||to;
   const w=path(from,to);memo.set(from,{t:T,to:{x:to.x,y:to.y},w:w===to?null:w});return w;
 }
 function walkTo(o,to,speed,dt){
   const w=route(o,to),d=dist(o,w);
-  if(d<6)return dist(o,to)<12;
+  if(d<1)return dist(o,to)<12;
   const s=Math.min(d,speed*dt),dx=(w.x-o.x)/d*s,dy=(w.y-o.y)/d*s;
   o.x+=dx;o.y+=dy;face(o,dx,dy);o.walk+=dt*11;return false;
 }
@@ -465,7 +465,7 @@ function lost(dt){
   if(dist(friend,hero)>95)walkTo(friend,hero,pace()*.95,dt);
   S.fx=friend.x;S.fy=friend.y;
   if(inVil(friend)&&dist(friend,chiefPos)<260){S.brought=1;ses('up');S.fx=friend.x;save();
-    dialog('Muhtar','Köylümüz sağ salim döndü! Yolun ilerisinde eski bir balıkhane olduğunu söylüyor. Git bir kontrol et.')}
+    dialog('Muhtar','Köylümüz sağ salim döndü! Yolun ilerisinde eski bir balıkhane olduğunu söylüyor. Git bir kontrol et; doğruysa balık al, gel.')}
 }
 // kuledeki okçular köye yaklaşan hayvanı vurur, eti tezgâha gider
 const towerCool={};
@@ -819,7 +819,7 @@ function offline(){
 }
 const soundText=()=>$('sound').textContent=muted?'🔇 Ses kapalı':'🔊 Ses açık';
 $('sound').onclick=()=>{muted=!muted;sesAc();try{localStorage.setItem('snowwar.ses',muted?'0':'1')}catch(e){}soundText()};soundText();
-const NEWSKEY='snowwar.yenilik25';
+const NEWSKEY='snowwar.yenilik26';
 let seen=null;try{seen=localStorage.getItem(NEWSKEY)}catch(e){}
 function showNews(){paused=true;$('menu').classList.remove('on');$('news').classList.add('on')}
 $('newsOk').onclick=()=>{$('news').classList.remove('on');paused=false;try{localStorage.setItem(NEWSKEY,'1')}catch(e){}};
@@ -830,6 +830,15 @@ let sure=false;
 $('reset').onclick=()=>{if(!sure){sure=true;$('reset').textContent='Emin misin? Bir daha dokun';return}resetting=true;try{localStorage.removeItem(KEY)}catch(e){}location.reload()};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
 addEventListener('pagehide',save);
+
+// Yeni sürüm yayınlanınca oyun kendisi haber verir (telefonda eski sayfa kalmasın)
+const SURUM=26;let yeni=0;
+function surumBak(){
+  fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.v>SURUM){yeni=j.v;$('update').hidden=false}}).catch(()=>{});
+}
+$('update').onclick=()=>{save();location.replace(location.pathname+'?s='+yeni)};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)surumBak()});
+addEventListener('pageshow',surumBak);setInterval(surumBak,120000);
 
 // çizim dosyası (uc.js) sonradan yüklenir; oyun ancak hepsi gelince başlar
 addEventListener('load',()=>{offline();if(seen)paused=false;else showNews();requestAnimationFrame(loop)});
