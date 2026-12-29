@@ -366,7 +366,7 @@ function villageDraw(){
     if(S.lv[id]){if(near(p.x,p.y))at(p.x,p.y,0,model)}else if(t)site(p,S.got[id]||0,t.n)}
   if(going('shop'))site(WORKSHOP,S.got.shop||0,going('shop').n);
   if(S.lv.oduncu&&S.lumber&&near(LUMBER.x,LUMBER.y))at(LUMBER.x,LUMBER.y,0,()=>{for(let i=0;i<Math.min(20,Math.ceil(S.lumber/20));i++)cube(i%2?'#8a5a36':'#9c6a42',(i%2)*.1,.15+Math.floor(i/4)*.26,(i%4)*.3-.45,1.1,.24,.26)});
-  if(near(HALL.x,HALL.y))at(HALL.x,HALL.y,0,()=>{scl(1+.045*(S.lv.hall-1));hallModel(S.lv.hall)});
+  if(near(HALL.x,HALL.y))at(HALL.x,HALL.y,0,()=>{scl(hallScale());hallModel(S.lv.hall)});
   if(near(WELL.x,WELL.y))at(WELL.x,WELL.y,0,wellModel);
   if(shopBuilt()&&near(WORKSHOP.x,WORKSHOP.y))at(WORKSHOP.x,WORKSHOP.y,0,workshopModel);
   if(quarryOpen()&&near(PILE.x,PILE.y))at(PILE.x,PILE.y,0,()=>{for(let i=0;i<Math.min(18,Math.ceil(S.pile/10));i++)shape('rock','#9daab6',(i%3)*.45-.45,.2+Math.floor(i/6)*.3,(Math.floor(i/3)%2)*.45,.28,.22,.28)});
@@ -385,7 +385,7 @@ function draw(){
   { const F=FOREST.ana,right=F.x+F.a,bot=FIRE.y+500,E=FOREST.east,list=VR.map(r=>mk(r.x0-70,r.y0-90,r.x1+70,r.y1+70));
     list.push(mk(dockOpen()?SHORE-60:fishStory()?WESTEND:SOUTHX,5450,right,bot));
     if(fishStory())list.push(mk(dockOpen()?SHORE-60:WESTEND-60,F.y-F.b,4350,5450),dockOpen()?mk(DOCK.x0-150,F.y-F.b,SHORE,F.y+F.b):mk(4350,F.y-F.b,4350,F.y-F.b),mk(4350,F.y-F.b,4550,4250));
-    if(northOpen())list.push(mk(SHORE,FOREST.ayi.y-FOREST.ayi.b-100,right,3950));
+    if(northOpen())list.push(mk(SHORE,FOREST.ayi.y-FOREST.ayi.b-100,right,3350));
     if(eastOpen())list.push(mk(5650,E.y-E.b-80,E.x+E.a+80,E.y+E.b+80),mk(5450,E.y-E.b-80,5650,4250));
     const data=new Float32Array(48);for(let i=0;i<12;i++){const r=list[i];data.set(r?[r.x*U,r.y*U,r.a*U,r.b*U]:[-999,-999,0,0],i*4)}
     gl.uniform4fv(LOC.rc,data); }
@@ -481,8 +481,8 @@ function draw(){
     if(fishStory()&&!S.friend&&close(friend,700))mark(friend.x,friend.y,'!','#3a78a8');
     if(dockOpen()&&close(FHUT,600)){badge(FHUT.x,FHUT.y,4,'Balıkçı kulübesi');badge(FISHERMAN.x,FISHERMAN.y,3,'Balıkçı');if(!S.talked.fisherman)mark(FISHERMAN.x+60,FISHERMAN.y,'!','#e8702a')}
     if(dockOpen()&&close(DEPO,700))badge(DEPO.x,DEPO.y,3.6,!S.lv.depo?'Balıkhane':'Balıkhane 🐟 '+S.depo+'/'+depoCap()+(depoFull()?' DOLU!':''),depoFull()?'#c0392b':undefined);
-    if(close(HALL,600))badge(HALL.x,HALL.y,S.lv.hall>=10?9:S.lv.hall>=9?7.4:S.lv.hall>=5?5:3,'Belediye Sv.'+S.lv.hall);
-    if(hutBuilt()&&close(HUT,600))badge(HUT.x,HUT.y,4.4,'İşçi kulübesi Sv.'+S.lv.kulube);
+    if(close(HALL,600))badge(HALL.x,HALL.y,hallScale()*(S.lv.hall>=10?6.6:S.lv.hall>=9?5.4:S.lv.hall>=5?3.8:2.7),'Belediye Sv.'+S.lv.hall);
+    if(hutBuilt()&&close(HUT,600))badge(HUT.x,HUT.y,4.4,'Avcı kulübesi Sv.'+S.lv.kulube);
     if(S.lv.oduncu&&close(ODUNCU,600))badge(ODUNCU.x,ODUNCU.y,3.6,'Oduncu'+(S.lumber?' 🪵 '+S.lumber:''));
     if(shopBuilt()&&close(WORKSHOP,600))badge(WORKSHOP.x,WORKSHOP.y,4.6,'Atölye');
     if(quarryOpen()&&S.pile&&close(PILE,500))badge(PILE.x,PILE.y,1.6,'🪨 '+S.pile);
