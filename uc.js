@@ -217,6 +217,12 @@ function wellModel(){
   push();move3(0,2.95,0);for(const k of [-1,1]){push();move3(0,0,k*.36);rx(k*.6);cube('#a5434b',0,0,0,2.3,.12,.9);cube('#eef4f7',0,.11,0,2.2,.09,.8);pop()}pop();
 }
 function woodModel(){blob(.6);for(const [z,y] of [[-.18,.13],[.18,.13],[0,.38]]){push();move3(0,y,z);rz(1.57);cyl('#8a5a36',0,-.45,0,.15,.9);cyl('#d9b98c',0,-.47,0,.1,.94);pop()}}
+function pierModel(){ // yerel +z: kıyıdan göle doğru
+  const w=DOCK.h*2*U,ok=!!S.lv.dock,plank=(t,len)=>{cube('#a8794e',0,0,t*U,w,.05,len*U)};
+  if(ok){plank((DOCK.len-90)/2,DOCK.len+90);for(let t=-60;t<DOCK.len;t+=55)cube('#8a5a36',0,.035,t*U,w,.02,.09)}
+  else{plank(10,150);for(let i=0;i<6;i++){push();move3((i%3-1)*.7,-.08,(150+i*85)*U);ry(i*1.3);rz((i%2-.5)*.5);cube(i%2?'#8a5a36':'#9c6a42',0,0,0,1.1,.07,.3);pop()}}
+  for(let t=0;t<=DOCK.len;t+=160)for(const k of [-1,1]){push();move3(k*w/2,-.3,t*U);if(!ok&&t>100){rz(k*.45);rx((t%320?1:-1)*.3)}cyl('#6d4632',0,0,0,.18,!ok&&t>100?.6:.9);pop()}
+}
 function boatModel(){
   cube('#6d4632',0,.12,0,1.1,.2,2.4);for(const x of [-.6,.6])cube('#8a5a36',x,.35,0,.14,.35,2.4);
   for(const k of [-1,1]){push();move3(0,.35,k*1.35);ry(.785);cube('#8a5a36',0,0,0,.75,.35,.75);pop()}for(const z of [-.5,.5])cube('#a8794e',0,.4,z,1.1,.08,.22);
@@ -505,10 +511,8 @@ function draw(){
     if(quarryOpen()){const g=GATES.m,x=g.x+350; // maden kapısından dağa giden yol
       box('#c4ced8',(5000+x)/2,g.y,x-5000,110,-.011);box('#c4ced8',x,(2700+g.y)/2,110,g.y-2700+110,-.01)}
     if(dockOpen()){ // iskele ve kayıklar
-      box('#a8794e',(DOCK.x0+DOCK.x1)/2,DOCK.y,DOCK.x1-DOCK.x0,DOCK.h*2,-.01);
-      for(let x=DOCK.x0+20;x<DOCK.x1;x+=55)box('#8a5a36',x,DOCK.y,6,DOCK.h*2,.02);
-      for(let x=DOCK.x0;x<=DOCK.x1;x+=140)for(const k of [-1,1])cyl('#6d4632',x*U,-.3,(DOCK.y+k*DOCK.h)*U,.18,.9);
-      for(const [x,y,a] of [[SHORE-260,DOCK.y-190,1.4],[SHORE-310,DOCK.y+200,1.8]])if(near(x,y))at(x,y,a,boatModel);
+      at(DOCK.ax,DOCK.ay,-Math.PI/4,pierModel);
+      for(const [x,y,a] of [[SHORE-260,DOCK.y-190,1.4],[SHORE-110,DOCK.y+520,1.8]])if(near(x,y))at(x,y,a,boatModel);
     }
   }
   for(const p of prints)cube('#b9cfe0',p.x*U,.005,p.y*U,.22,.02,.3);
@@ -595,13 +599,14 @@ function draw(){
   if(S.phase>=2){
     if(close(chiefPos,600)){badge(chiefPos.x,chiefPos.y,3.1,'Muhtar');const q=task();if(q.talk&&!S.talked[q.talk])mark(chiefPos.x+60,chiefPos.y,'!','#e8702a')}
     if(fishStory()&&!S.friend&&close(friend,700))mark(friend.x,friend.y,'!','#3a78a8');
-    if(reached('harbor')&&close(FHUT,600)){badge(FHUT.x,FHUT.y,4,'Balıkçı kulübesi');badge(FISHERMAN.x,FISHERMAN.y,3,'Balıkhane sahibi');if(!S.talked.fisherman||!S.talked.owner&&S.fishers)mark(FISHERMAN.x+60,FISHERMAN.y,'!','#e8702a')}
+    if(reached('harbor')&&close(FHUT,600)){badge(FHUT.x,FHUT.y,4,'Balıkçı kulübesi');badge(FISHERMAN.x,FISHERMAN.y,3,'Balıkhane şefi');if(!S.talked.fisherman||!S.talked.owner&&S.fishers)mark(FISHERMAN.x+60,FISHERMAN.y,'!','#e8702a')}
     if(dockOpen()&&close(DEPO,700))badge(DEPO.x,DEPO.y,3.6,'Balıkhane Sv.'+Math.max(1,S.lv.depo)+' 🐟 '+S.depo);
     if(close(HALL,600))badge(HALL.x,HALL.y,hallScale()*(S.lv.hall>=10?6.6:S.lv.hall>=9?5.4:S.lv.hall>=5?3.8:2.7),'Belediye Sv.'+S.lv.hall);
     if(hutBuilt()&&close(HUT,600))badge(HUT.x,HUT.y,4.4,'Avcı kulübesi Sv.'+S.lv.kulube);
     if(S.lv.oduncu&&close(ODUNCU,600))badge(ODUNCU.x,ODUNCU.y,3.6,'Oduncu'+(S.lumber?' 🪵 '+S.lumber:''));
     if(S.lv.isci&&close(ISCI,600))badge(ISCI.x,ISCI.y,3.6,'İşçi kulübesi');
     if(S.lv.trade&&close(TRADE,600))badge(TRADE.x,TRADE.y,5,'Ticaret Sv.'+S.lv.trade+(S.car?' · kervan '+Math.ceil(S.car.t)+' sn':''));
+    if(dockOpen()&&!S.lv.dock&&!sites().some(t=>t.id==='dock')&&close(PROJ.dock.p,700))badge(PROJ.dock.p.x,PROJ.dock.p.y,2,'Yıkık iskele');
     for(const [id,p] of [['oduncu',ODUNCU],['kulube',HUT],['isci',ISCI]])if(!S.lv[id]&&!sites().some(t=>t.id===id)&&close(p,450))badge(p.x,p.y,2.4,'Yıkık '+PROJ[id].name.toLowerCase());
     if(S.lv.vdepo&&close(VDEPO,600))badge(VDEPO.x,VDEPO.y,3.4,'Köy deposu 🐟'+S.stock.fish+(S.vstone?' 🪨'+S.vstone:''));
     if(isMarket()&&close(STALL,600)){badge(MARKET.x,MARKET.y,6.2,'Market');if(shopBuilt()&&fillable()>=0)mark(STALL.x+stallHalf(),STALL.y,'!','#3fa866')}

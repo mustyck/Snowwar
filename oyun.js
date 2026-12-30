@@ -20,9 +20,11 @@ const INFO={meat:{ad:'et',icon:'🥩',price:8,setup:15},fish:{ad:'balık',icon:'
 const GOODS=['meat','fish','bear','deer','wild','mamut'];
 const FIRE={x:5000,y:6800};
 const FOREST={ana:{x:5000,y:4700,a:1350,b:1350},ayi:{x:4800,y:2500,a:650,b:600},east:{x:7450,y:4700,a:950,b:1100},mamut:{x:4800,y:900,a:900,b:600},geyik:{x:7300,y:6550,a:900,b:650}};
-const DOCK={x0:SHORE-460,x1:SHORE,y:4700,h:100};
+const K=Math.SQRT1_2;
+const DOCK={ax:SHORE+40,ay:4660,len:660,h:90,y:4700,x0:SHORE+40-660*K}; // ekranda soldan sağa uzanır
+const onPier=(t,s)=>({x:DOCK.ax-K*t+K*s,y:DOCK.ay+K*t+K*s}); // t: kıyıdan uzaklık, s: yana
 const FHUT={x:1130,y:4470},DEPO={x:1150,y:4960},FISHERMAN={x:1230,y:4580},REPAIRSITE={x:4620,y:3440},WESTEND=1800,WOODPRICE=10,STONEPRICE=20,MAXFISHER=3,FISHBAG=20;
-const SPOTS=[[420,-55],[310,60],[200,-55],[400,60],[290,-55],[150,60],[100,-55]].map(([x,d])=>({x:SHORE-x,y:DOCK.y+d}));
+const SPOTS=[[600,-50],[460,52],[320,-50],[580,52],[420,-50],[250,52],[180,-50]].map(([t,s])=>onPier(t,s));
 const WELL={x:4610,y:4640},CHIEF={x:4880,y:4870},STALL={x:4850,y:4260},FIREPIT={x:4700,y:4880};
 const QUARRY={x:6050,y:2450},MCHIEF={x:5740,y:2660},MDEPO={x:6280,y:2700}; // maden: köyün kuzeydoğusundaki dağ
 const VDEPO={x:4630,y:5170},MARKET={x:5440,y:4390},LOAD=100,CARTPRICE=500;
@@ -63,7 +65,7 @@ const MAXCLERK=4, MINLV=2, MAXLEVEL=6;
 const KEY='snowwar.kayit13';
 const goods=()=>({meat:0,fish:0,bear:0,deer:0,wild:0,mamut:0});
 const fresh=()=>({phase:0,given:0,wood:0,money:0,meat:0,fish:0,bear:0,deer:0,mamut:0,mamuts:0,mfrom:0,tusk:0,work:[],pos:{},decor:[],car:null,caravans:0,deers:0,dfrom:0,hides:0,xp:0,level:1,keeper:0,kfrom:0,setup:goods(),stock:goods(),sold:goods(),
-  clerks:0,cart:{},inf:{fish:0,stone:0},vstone:0,mdepo:0,crew:[],towers:0,tlv:1,lv:{isci:0,trade:0,vdepo:0,depo:0,hall:1,house:0,oduncu:0,kulube:0,ev:1,sur:1,shop:0,repair:0},got:{},started:[],cutters:0,lumber:0,fishers:0,depo:0,depoWarned:0,shipOk:0,friend:0,fx:LOST.x,fy:LOST.y,brought:0,talked:{},bfrom:0,ups:0,
+  clerks:0,cart:{},inf:{fish:0,stone:0},vstone:0,mdepo:0,crew:[],towers:0,tlv:1,lv:{dock:0,isci:0,trade:0,vdepo:0,depo:0,hall:1,house:0,oduncu:0,kulube:0,ev:1,sur:1,shop:0,repair:0},got:{},started:[],cutters:0,lumber:0,fishers:0,depo:0,depoWarned:0,shipOk:0,friend:0,fx:LOST.x,fy:LOST.y,brought:0,talked:{},bfrom:0,ups:0,
   wolves:0,bears:0,task:0,from:0,wild:0,tigers:0,lions:0,tfrom:0,lfrom:0,stone:0,miners:0,pile:0,raw:{pelt:0,fur:0,oil:0,hide:0},ware:{pelt:0,fur:0,oil:0,hide:0},shopLv:1,orders:[],ordersDone:0,raid:0,raidKills:0,time:Date.now()});
 let S=fresh();
 let resetting=false;
@@ -75,7 +77,7 @@ const ORDER=[ // seviye bantları: her satır 10 seviye
   // 1-10 kurt
   'meat','sell','hunter','clerk',
   // 10-20 balık
-  'talkFish','find','bring','talkHarbor','harbor','fisher','owner','talkWood','woodyard','cutter','talkHunt','hut','talkWorker','fixWorker','worker','talkHouse','house4','vdepo','fishStall','clerk2','crew3','hall2','upg',
+  'talkFish','find','bring','talkHarbor','harbor','fixDock','fisher','owner','talkWood','woodyard','cutter','talkHunt','hut','talkWorker','fixWorker','worker','talkHouse','house4','vdepo','fishStall','clerk2','crew3','hall2','upg',
   // 20-30 ayı
   'tower','kulube2','tower2','sur2','hall3','raid','talkRepair','repair','hall4','talkBear','bears','ev2','tower3','bearStall','kulube3','sur3','clerk3','hall5',
   // 30-40 geyik
@@ -91,7 +93,7 @@ function levelGoal(i){ // bu görev bitince kahraman en az kaçıncı seviyede o
   const from=ORDER.indexOf(BANDS[b]),to=b+1<BANDS.length?ORDER.indexOf(BANDS[b+1]):ORDER.length;
   const lo=b?10*b:1;return lo+(10*(b+1)-lo)*(i-from+1)/(to-from);
 }
-try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.lv&&d.crew){S=Object.assign(fresh(),d);S.lv=Object.assign(fresh().lv,d.lv)}}catch(e){}
+try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.lv&&d.crew){const i=ORDER.indexOf('fixDock');if(d.lv.dock===undefined&&(d.task>i||d.fishers>0)){if(d.task>=i)d.task++;d.lv.dock=1}S=Object.assign(fresh(),d);S.lv=Object.assign(fresh().lv,d.lv)}}catch(e){}
 const passed=id=>S.phase>=2&&S.task>ORDER.indexOf(id), reached=id=>S.phase>=2&&S.task>=ORDER.indexOf(id);
 const fishStory=()=>passed('talkFish'), dockOpen=()=>passed('bring'), bearOpen=()=>S.phase>=2&&!!S.talked.talkBear, quarryOpen=()=>S.phase>=2&&!!S.talked.talkStone, eastOpen=()=>S.phase>=2&&!!S.talked.talkEast, deerOpen=()=>S.phase>=2&&!!S.talked.talkDeer, mamutOpen=()=>S.phase>=2&&!!S.talked.talkMamut;
 const northOpen=()=>S.phase>=2&&(!!S.talked.talkBear||reached('raid'));
@@ -104,6 +106,7 @@ const hutBuilt=()=>S.lv.kulube>0;
 const PROJ={
   hall:{name:'Belediye',max:10,p:HALLSITE,cost:l=>l<6?['wood',100*l]:['stone',100+50*(l-6)],icon:'🏛️',gain:'her ürün 1 altın pahalı satılır'},
   house:{name:'Ev',max:4,p:HOUSES[0],cost:()=>['wood',100],icon:'🏠',gain:'daha çok müşteri'},
+  dock:{name:'İskele',max:1,p:{x:SHORE+110,y:4580},cost:()=>['wood',200],icon:'⚓',gain:'balık tutulur'},
   isci:{name:'İşçi kulübesi',max:1,p:ISCI,cost:()=>['wood',150],icon:'👷',gain:'onarım için işçi tutulur'},
   trade:{name:'Ticaret binası',max:3,p:TRADE,cost:l=>l<1?['wood',500]:['stone',200*l],icon:'⚖️',gain:'kervan ve köy süsleri'},
   oduncu:{name:'Oduncu kulübesi',max:5,p:ODUNCU,cost:l=>['wood',100*Math.max(1,l)],icon:'🪓',gain:'her seviye odun deposuna +2000'},
@@ -119,6 +122,7 @@ function req(id){
   const L=S.lv,l=L[id];
   if(id==='hall'&&l>=6&&!quarryOpen())return 'Önce maden açılmalı';
   if(id==='oduncu'&&!reached('woodyard'))return 'Muhtar çağıracak';
+  if(id==='dock'&&!S.talked.fisherman)return 'Önce balıkhaneyi bul';
   if(id==='isci'&&!reached('fixWorker'))return 'Muhtar çağıracak';
   if(id==='house'&&!L.isci)return 'Önce işçi kulübesini onar';
   if(id==='vdepo'&&L.house<4)return 'Önce 4 evi onar';
@@ -198,7 +202,7 @@ function allowed(p){
 }
 const atGate=(p,d)=>usable().some(k=>dist(GATES[k],p)<d);
 function blocked(o,n){return inVil(o)!==inVil(n)&&!atGate(n,120)}
-const onDock=p=>p.x>=DOCK.x0&&p.x<=DOCK.x1+20&&Math.abs(p.y-DOCK.y)<DOCK.h;
+const onDock=p=>{if(!S.lv.dock)return false;const dx=p.x-DOCK.ax,dy=p.y-DOCK.ay,t=(dy-dx)*K,s=(dx+dy)*K;return t>=-90&&t<=DOCK.len&&Math.abs(s)<DOCK.h};
 function canStand(p){
   if(S.phase===0)return dist(p,FIRE)<460&&dist(p,FIRE)>85;
   if((!allowed(p)&&!(dockOpen()&&onDock(p)))||inHall(p))return false;
@@ -226,10 +230,10 @@ function clearLine(a,b){
     if(t*L>20&&(1-t)*L>20&&!passable(q))return false}
   return true;
 }
-const NAVX=[[4250,3250],[5900,3200],[6300,3900],[6300,5800],[6250,6300],[4200,5800],[6450,4700],[SHORE+100,DOCK.y],[SHORE-60,DOCK.y]];
+const NAVX=[[4250,3250],[5900,3200],[6300,3900],[6300,5800],[6250,6300],[4200,5800],[6450,4700],...[-90,90,380].map(t=>{const p=onPier(t,0);return [p.x,p.y]})];
 let graph={key:''};
 function nav(){
-  const key=[S.phase,S.lv.hall,northOpen(),...usable(),dockOpen(),fishStory(),bearOpen(),eastOpen(),deerOpen(),...VR.map(r=>[r.x0,r.y0,r.x1,r.y1].join(':')),HALL.x,HALL.y,mamutOpen()].join();
+  const key=[S.lv.dock,S.phase,S.lv.hall,northOpen(),...usable(),dockOpen(),fishStory(),bearOpen(),eastOpen(),deerOpen(),...VR.map(r=>[r.x0,r.y0,r.x1,r.y1].join(':')),HALL.x,HALL.y,mamutOpen()].join();
   if(graph.key===key)return graph;
   const pts=[],add=p=>{if(passable(p))pts.push(p)};
   for(const k of usable()){const g=GATES[k],d=SIDE[k];for(const s of [90,-90])add({x:g.x+d[0]*s,y:g.y+d[1]*s})}
@@ -726,12 +730,13 @@ const TASKLIST={
   clerk:{t:'Tezgâhtar tut',n:1,v:()=>S.clerks,gift:150,xp:40,go:()=>boss()},
   talkHouse:talkTask('talkHouse','Muhtarla konuş'),
   vdepo:projTask('vdepo',1,'Köy deposu kur: odun götür'),
-  owner:{t:'Balıkhane sahibiyle konuş',n:1,v:()=>S.talked.owner?1:0,gift:100,xp:30,go:()=>FISHERMAN},
+  owner:{t:'Balıkhane şefiyle konuş',n:1,v:()=>S.talked.owner?1:0,gift:100,xp:30,go:()=>FISHERMAN},
   minemeet:{t:'Kuzeydoğudaki dağa git, maden şefiyle konuş',n:1,v:()=>S.talked.minechief?1:0,gift:200,xp:50,go:()=>MCHIEF},
   fisher:{t:'Balıkçı kulübesinden bir balıkçı tut',n:1,v:()=>S.fishers,gift:250,xp:50,go:()=>FHUT},
   harbor:{t:'Yolu takip et: balıkhaneye git, balıkçıyla tanış',n:1,v:()=>S.talked.fisherman?1:0,gift:150,xp:40,go:()=>FISHERMAN},
   woodyard:projTask('oduncu',1,'Yıkık oduncu kulübesini onar'),
   talkHarbor:talkTask('talkHarbor'),talkWood:talkTask('talkWood'),talkHunt:talkTask('talkHunt'),talkWorker:talkTask('talkWorker'),
+  fixDock:projTask('dock',1,'Yıkık iskeleyi onar: odun götür'),
   fixWorker:projTask('isci',1,'Yıkık işçi kulübesini onar'),
   worker:{t:'İşçi kulübesinden bir işçi tut',n:1,v:()=>S.work.length,gift:200,xp:40,go:()=>ISCI},
   talkMamut:talkTask('talkMamut'),talkTrade:talkTask('talkTrade'),
@@ -843,11 +848,11 @@ function keeperTalk(){
 }
 const STORY={
   talkFish:'Bir köylümüz balık tutmaya gitti, geri dönmedi. Batı kapısından çık, yolu takip et; uzakta onu bulacaksın.',
-  talkHouse:'İşçimiz hazır. Evler dökülüyor! Onarımı bana söyle, işçi odunu oduncu istifinden taşıyıp yapar. İstersen sen de odun götürebilirsin.',
+  talkHouse:'İşçimiz hazır. Evler dökülüyor! Onarımı bana söyle, işçi odunu oduncu istifinden taşıyıp yapar, odunun parası senden kesilir. İstersen sen de odun götürebilirsin.',
   talkHarbor:'Bulup getirdiğin arkadaş ileride bir balıkhane olduğunu söyledi. Batı kapısından çık, yolu takip et ve bir kontrol et.',
   talkWood:'Köyümüz çok eski, onarılması gereken evler ve binalar var. Bunun için odun gerek ama oduncu kulübesi yıkık. Ağaç kes, önce onu onaralım.',
   talkHunt:'Oduncu kulübesi oldu. Ben artık işlere yetişemiyorum. Avcı kulübesini onaralım; avcıları bundan sonra oradan alırsın.',
-  talkWorker:'Onarım işleri çok. Sana işçi vereyim, ama önce işçi kulübesini onarmak lazım.',
+  talkWorker:'Onarım işleri çok. Sana işçi vereyim, ama önce işçi kulübesini onarmak lazım. Bilesin: işçiler tüm işi senin adına yapar, ama kullandıkları malzemenin parası senden kesilir (odun tanesi 10 altın).',
   talkMamut:'Uzak kuzeyde, ayı vadisinin de ötesinde mamutlar görülmüş! Eti çok değerli, fildişini de tüccarlar kapışır. Kuzeye yürü, ama dikkatli ol.',
   talkTrade:'Bu kadar malı köyde satamayız. Bir ticaret binası kuralım; kervanlarla uzak şehirlere satar, köyü de süsleriz.',
   talkRepair:'Surlar parçalandı! Güneydeki ağaçlardan odun kes, batı surunun dibindeki istife götür. Önce onaralım, sonra güçlendirelim.',
@@ -889,9 +894,9 @@ function talkPress(){
   if(talkWith==='friend'){S.friend=1;ses('up');dialog('Kayıp köylü','Şükür! Yolumu kaybettim, kurtlardan da çıkamadım. Peşinden geliyorum, beni muhtara götür.');save()}
   else if(talkWith==='chief')chiefTalk();
   else if(talkWith==='fhut'&&!S.talked.fisherman){S.talked.fisherman=1;S.lv.depo=1;ses('up');save();
-    dialog('Balıkhane sahibi','Hoş geldin! Burası balıkhanemiz. İstersen yanıma balıkçı tutabilirsin; tuttukları depoda birikir. Balık almak için deponun yanında dur.')}
+    dialog('Balıkhane şefi','Eskiden burada büyük bir iskele vardı ama fırtınada yıkıldı. Bir aydır balık tutamıyoruz, balıkçıların çoğu işi bıraktı. Ben buradan ayrılamıyorum; benim için iskeleyi onarır mısın? Ağaç kesip odunu iskelenin başına götür.')}
   else if(talkWith==='fhut'&&!S.talked.owner&&S.fishers>0){S.talked.owner=1;ses('up');save();
-    dialog('Balıkhane sahibi','İstersen her 100 balık birikince nakliyeyle köye gönderebilirim, balık başı 1 altın. Köy deposu kurulunca gel, bir nakliye arabası al.')}
+    dialog('Balıkhane şefi','İstersen her 100 balık birikince nakliyeyle köye gönderebilirim, balık başı 1 altın. Köy deposu kurulunca gel, bir nakliye arabası al.')}
   else if(talkWith==='mine'&&!S.talked.minechief){S.talked.minechief=1;ses('up');save();
     dialog('Maden şefi','Hoş geldin! Kayalar hiç bitmez, istediğin kadar kır. Yanıma madenci tutabilirsin; taşlar maden deposunda birikir. Nakliye arabası alırsan her 100 taşı köy deposuna yollarım.')}
   else if(talkWith)openMenu(talkWith);
@@ -922,6 +927,7 @@ function menu_(){
     else btn('Araba al — 🪙 '+CARTPRICE,box,S.money<CARTPRICE,()=>{buy(CARTPRICE);S.cart[k]=1;done()});
   };
   if(menuOf==='fhut'){
+    if(!S.lv.dock){el('p','İskele yıkık, balık tutulamıyor. Odun kesip iskelenin başına götür: '+(S.got.dock||0)+'/'+PROJ.dock.cost()[1]+' 🪵',box);return}
     el('h3','Balıkçılar '+S.fishers+'/'+MAXFISHER,box);el('p','Tuttukları balık balıkhanede birikir. Depoda: 🐟 '+S.depo,box);
     if(S.fishers<MAXFISHER){const c=fisherPrice();btn('+ Balıkçı tut — 🪙 '+c,box,S.money<c,()=>{buy(c);S.fishers++;done()})}
     if(S.talked.owner){if(S.lv.vdepo)cartRow('fish','balık');else el('p','Köy deposu kurulunca nakliye arabası alabilirsin.',box)}
@@ -964,7 +970,7 @@ function menu_(){
     return;
   }
   if(menuOf==='isci'){
-    el('p','İşçi, başlattığın odunlu onarım ve geliştirmeleri yapar; odunu oduncu istifinden taşır (istifte 🪵 '+S.lumber+'). Ücret, oyun açıkken 1 saat içindir.',box);
+    el('p','İşçi, başlattığın odunlu onarım ve geliştirmeleri yapar; odunu oduncu istifinden taşır (istifte 🪵 '+S.lumber+'). Kullandığı odunun parası senden kesilir: tanesi 🪙 '+WOODPRICE+'. İşçi ücreti, oyun açıkken 1 saat içindir.',box);
     for(let i=0;i<WAGE.length;i++){
       const row=el('div','',box,'row'),left=S.work[i];
       el('span',(i+1)+'. işçi: '+(left>0?Math.ceil(left/60)+' dk kaldı':left===0?'süresi bitti':'yok'),row);
@@ -1042,7 +1048,7 @@ function menu_(){
         el('p','Teslim edilen: '+(S.got[id]||0)+'/'+t.n+(t.res==='stone'?' 🪨':' 🪵'),box);
         if(t.res==='wood'&&S.work.length){
           if(S.started.includes(id))el('p','👷 İşçi bu işte.'+(S.work.some(v=>v>0)?'':' Süresi bitmiş, işçi kulübesinden yenile.'),box);
-          else btn('👷 İşi işçiye ver',box,false,()=>{S.started.push(id);done()});
+          else btn('👷 İşi işçiye ver (odun 🪙 '+(t.need*WOODPRICE)+')',box,false,()=>{S.started.push(id);done()});
         }
         const c=skipPrice(q);
         btn(fireAsk==='skip'?'Emin misin? 🪙 '+c:'Altınla tamamla — 🪙 '+c,box,S.money<c,()=>{if(fireAsk!=='skip'){fireAsk='skip';menu_();return}fireAsk=null;buy(c);finishProj(q);done()},'alt');
@@ -1073,10 +1079,10 @@ function repairers(dt){
     const on=S.work[h.i]>0;if(on)S.work[h.i]=Math.max(0,S.work[h.i]-dt);
     const t=on&&sites().find(t=>t.res==='wood'&&S.started.includes(t.id));
     if(h.carry){
-      if(!t){if(walkTo(h,{x:LUMBER.x,y:LUMBER.y+80},230,dt)){S.lumber+=h.carry;h.carry=0}}
+      if(!t){if(walkTo(h,{x:LUMBER.x,y:LUMBER.y+80},230,dt)){S.lumber+=h.carry;S.money+=h.carry*WOODPRICE;h.carry=0}} // iş kalmadı: odun geri, para iade
       else if(walkTo(h,{x:t.p.x+(h.i?60:-60),y:t.p.y+90},230,dt)){const n=Math.min(h.carry,t.need);h.carry-=n;fly(h,t.p,'wood');feed(t,n)}
-    }else if(t&&S.lumber){
-      if(walkTo(h,{x:LUMBER.x+(h.i?50:-50),y:LUMBER.y+80},230,dt)){const n=Math.min(50,S.lumber,t.need);S.lumber-=n;h.carry=n}
+    }else if(t&&S.lumber&&S.money>=WOODPRICE){
+      if(walkTo(h,{x:LUMBER.x+(h.i?50:-50),y:LUMBER.y+80},230,dt)){const n=Math.min(50,S.lumber,t.need,Math.floor(S.money/WOODPRICE));S.lumber-=n;h.carry=n;S.money-=n*WOODPRICE;say(LUMBER.x,LUMBER.y-150,'-'+n*WOODPRICE+' 🪙')}
     }else walkTo(h,{x:ISCI.x+(h.i?60:-60),y:ISCI.y+130},200,dt);
   }
 }
@@ -1118,7 +1124,7 @@ function offline(){
 }
 const soundText=()=>$('sound').textContent=muted?'🔇 Ses kapalı':'🔊 Ses açık';
 $('sound').onclick=()=>{muted=!muted;sesAc();try{localStorage.setItem('snowwar.ses',muted?'0':'1')}catch(e){}soundText()};soundText();
-const NEWSKEY='snowwar.yenilik33';
+const NEWSKEY='snowwar.yenilik34';
 let seen=null;try{seen=localStorage.getItem(NEWSKEY)}catch(e){}
 function showNews(){paused=true;$('menu').classList.remove('on');$('news').classList.add('on')}
 $('newsOk').onclick=()=>{$('news').classList.remove('on');paused=false;try{localStorage.setItem(NEWSKEY,'1')}catch(e){}};
@@ -1131,7 +1137,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
 addEventListener('pagehide',save);
 
 // Yeni sürüm yayınlanınca oyun kendisi haber verir (telefonda eski sayfa kalmasın)
-const SURUM=33;let yeni=0;
+const SURUM=34;let yeni=0;
 function surumBak(){
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.v>SURUM){yeni=j.v;$('update').hidden=false}}).catch(()=>{});
 }
