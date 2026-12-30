@@ -23,7 +23,7 @@ const FOREST={ana:{x:5000,y:4700,a:1350,b:1350},ayi:{x:4800,y:2500,a:650,b:600},
 const K=Math.SQRT1_2;
 const DOCK={ax:SHORE+40,ay:4660,len:660,h:90,y:4700,x0:SHORE+40-660*K}; // ekranda soldan sağa uzanır
 const onPier=(t,s)=>({x:DOCK.ax-K*t+K*s,y:DOCK.ay+K*t+K*s}); // t: kıyıdan uzaklık, s: yana
-const FHUT={x:1130,y:4470},DEPO={x:1150,y:4960},FISHERMAN={x:1230,y:4580},REPAIRSITE={x:4620,y:3440},WESTEND=1800,WOODPRICE=10,STONEPRICE=20,MAXFISHER=3,FISHBAG=20;
+const FHUT={x:1130,y:4470},DEPO={x:1150,y:4960},FISHERMAN={x:1230,y:4580},REPAIRSITE={x:4620,y:3440},WESTEND=1800,WOODPRICE=1,STONEPRICE=20,MAXFISHER=3,FISHBAG=20;
 const SPOTS=[[600,-50],[460,52],[320,-50],[580,52],[420,-50],[250,52],[180,-50]].map(([t,s])=>onPier(t,s));
 const WELL={x:4610,y:4640},CHIEF={x:4880,y:4870},STALL={x:4850,y:4260},FIREPIT={x:4700,y:4880};
 const QUARRY={x:6050,y:2450},MCHIEF={x:5740,y:2660},MDEPO={x:6280,y:2700}; // maden: köyün kuzeydoğusundaki dağ
@@ -852,7 +852,7 @@ const STORY={
   talkHarbor:'Bulup getirdiğin arkadaş ileride bir balıkhane olduğunu söyledi. Batı kapısından çık, yolu takip et ve bir kontrol et.',
   talkWood:'Köyümüz çok eski, onarılması gereken evler ve binalar var. Bunun için odun gerek ama oduncu kulübesi yıkık. Ağaç kes, önce onu onaralım.',
   talkHunt:'Oduncu kulübesi oldu. Ben artık işlere yetişemiyorum. Avcı kulübesini onaralım; avcıları bundan sonra oradan alırsın.',
-  talkWorker:'Onarım işleri çok. Sana işçi vereyim, ama önce işçi kulübesini onarmak lazım. Bilesin: işçiler tüm işi senin adına yapar, ama kullandıkları malzemenin parası senden kesilir (odun tanesi 10 altın).',
+  talkWorker:'Onarım işleri çok. Sana işçi vereyim, ama önce işçi kulübesini onarmak lazım. Bilesin: işçiler tüm işi senin adına yapar, ama kullandıkları malzemenin parası senden kesilir (odun tanesi 1 altın).',
   talkMamut:'Uzak kuzeyde, ayı vadisinin de ötesinde mamutlar görülmüş! Eti çok değerli, fildişini de tüccarlar kapışır. Kuzeye yürü, ama dikkatli ol.',
   talkTrade:'Bu kadar malı köyde satamayız. Bir ticaret binası kuralım; kervanlarla uzak şehirlere satar, köyü de süsleriz.',
   talkRepair:'Surlar parçalandı! Güneydeki ağaçlardan odun kes, batı surunun dibindeki istife götür. Önce onaralım, sonra güçlendirelim.',
@@ -1124,7 +1124,7 @@ function offline(){
 }
 const soundText=()=>$('sound').textContent=muted?'🔇 Ses kapalı':'🔊 Ses açık';
 $('sound').onclick=()=>{muted=!muted;sesAc();try{localStorage.setItem('snowwar.ses',muted?'0':'1')}catch(e){}soundText()};soundText();
-const NEWSKEY='snowwar.yenilik34';
+const NEWSKEY='snowwar.yenilik35';
 let seen=null;try{seen=localStorage.getItem(NEWSKEY)}catch(e){}
 function showNews(){paused=true;$('menu').classList.remove('on');$('news').classList.add('on')}
 $('newsOk').onclick=()=>{$('news').classList.remove('on');paused=false;try{localStorage.setItem(NEWSKEY,'1')}catch(e){}};
@@ -1137,7 +1137,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
 addEventListener('pagehide',save);
 
 // Yeni sürüm yayınlanınca oyun kendisi haber verir (telefonda eski sayfa kalmasın)
-const SURUM=34;let yeni=0;
+const SURUM=35;let yeni=0;
 function surumBak(){
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.v>SURUM){yeni=j.v;$('update').hidden=false}}).catch(()=>{});
 }
