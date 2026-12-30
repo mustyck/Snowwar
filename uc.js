@@ -477,7 +477,6 @@ function draw(){
     for(let i=0;i<S.clerks;i++)person({x:s.x+(i-(S.clerks-1)/2)*80,y:s.y-60},'kasiyer');
     if(stallOpen()&&!S.clerks){const p=sellSpot();gl.depthMask(false);at(p.x,p.y,0,()=>cyl(manning()?'#3fa866':'#e8702a',0,.02,0,1.1,.03));gl.depthMask(true)}
   }
-  if(isMarket())for(let i=0;i<S.clerks;i++){const x=STALL.x+(i<2?-1:1)*(90+(i%2)*55);if(near(x,STALL.y))person({x,y:STALL.y-40},'kasiyer')}
   for(const d of drops)if(near(d.x,d.y)){const j=d.t<.35?Math.sin(d.t/.35*Math.PI)*.6:0;at(d.x,d.y,d.x,()=>{blob(.3);meatModel(0,.2+j,0)})}
   // canlılar
   for(const w of wolves){const go=heading(w);if(!near(w.x,w.y))continue;flash=w.hit>0;at(w.x,w.y,w.ang,()=>{if(w.type==='ayi'){scl(.9);ursus(w,go)}else if(w.type==='kaplan'||w.type==='aslan')bigCat(w,go);else wolfModel(w,go)});flash=false}

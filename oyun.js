@@ -231,11 +231,11 @@ function spawn(f,type){
   if(!wolfOk(f,p))return;
   wolves.push({x:p.x,y:p.y,type,f,hp:BEAST[type].hp,max:BEAST[type].hp,face:1,back:false,walk:0,bite:1,hit:0,to:null});
 }
-function kill(w){
+function kill(w,auto){ // auto: avcı vurdu, kahramana seviye puanı yok
   if(!wolves.includes(w))return;
   if(w.f==='raid'){wolves.splice(wolves.indexOf(w),1);ses('kill');burst(w.x,w.y-50,'#b91c1c',16);S.raidKills++;S.money+=80;say(w.x,w.y-140,'+80 🪙');gain(BEAST.ayi.xp);
     if(S.raidKills>=RAID){say(hero.x,hero.y-280,'Baskın püskürtüldü!');save()}return}
-  wolves.splice(wolves.indexOf(w),1);ses('kill');burst(w.x,w.y-50,'#b91c1c',10);gain(BEAST[w.type].xp);
+  wolves.splice(wolves.indexOf(w),1);ses('kill');burst(w.x,w.y-50,'#b91c1c',10);if(!auto)gain(BEAST[w.type].xp);
   const meat_=GOODOF[w.type]||'meat';
   if(w.type==='ayi')S.bears++;else if(w.type==='kaplan')S.tigers++;else if(w.type==='aslan')S.lions++;else S.wolves++;
   addRaw(meat_==='meat'?'fur':'pelt',w);
@@ -424,7 +424,7 @@ function fishers_(dt){
       }
     }else{
       const spot=SPOTS[h.i];
-      if(walkTo(h,spot,240,dt)||dist(h,spot)<20){h.t+=dt;h.atk=.11+Math.sin(T*3+h.i)*.05;if(h.t>1){h.t=0;h.carry++;addRaw('oil');gain(1)}}
+      if(walkTo(h,spot,240,dt)||dist(h,spot)<20){h.t+=dt;h.atk=.11+Math.sin(T*3+h.i)*.05;if(h.t>1){h.t=0;h.carry++;addRaw('oil')}}
     }
   }
   // balıkhanenin yanında durunca çantaya balık yüklenir
@@ -509,7 +509,7 @@ function towers(dt){
     const w=wolves.filter(w=>(w.f==='ana'||w.f==='raid')&&dist(w,t)<900).sort((a,b)=>dist(a,t)-dist(b,t))[0];if(!w)return;
     towerCool[i]=1.6/(1+.3*(S.tlv-1));w.hp--;w.hit=.15;flies.push({a:{x:t.x,y:t.y},b:{x:w.x,y:w.y},t:0,arrow:true});
     if(w.hp<=0&&w.f==='raid'){kill(w);return}
-    if(w.hp<=0){wolves.splice(wolves.indexOf(w),1);const n=BEAST[w.type].loot;stockUp('meat',n);gain(2);S.wolves++;addRaw('fur',w);burst(w.x,w.y-50,'#b91c1c',8);say(w.x,w.y-120,'+'+n+' 🥩')}
+    if(w.hp<=0){wolves.splice(wolves.indexOf(w),1);const n=BEAST[w.type].loot;stockUp('meat',n);S.wolves++;addRaw('fur',w);burst(w.x,w.y-50,'#b91c1c',8);say(w.x,w.y-120,'+'+n+' 🥩')}
   });
 }
 // ---------- Müşteriler: tek tezgâh ----------
@@ -527,9 +527,9 @@ function market(dt){
         customers.push({...custHome(),kind:KINDS[Math.random()*4|0],good:pick_(),state:0,want:1+(Math.random()*4|0),wait:0,face:1,back:false,walk:0});
     }
     const line=customers.filter(c=>c.state!==2),servers=S.clerks||(manning()?1:0);
-    const sale=c=>{const n=c.good,q=Math.min(c.want,S.stock[n]),g=q*price(n);S.stock[n]-=q;S.sold[n]+=q;S.money+=g;gain(q);c.state=2;c.inside=0;ses('sell');say(c.x,c.y-190,'+'+g)};
+    const sale=c=>{const n=c.good,q=Math.min(c.want,S.stock[n]),g=q*price(n);S.stock[n]-=q;S.sold[n]+=q;S.money+=g;if(!S.clerks)gain(q);if(isMarket()){c.x=STALL.x+18;c.y=MARKET.y+70}c.state=2;c.inside=0;ses('sell');say(c.x,c.y-190,'+'+g)};
     if(isMarket())line.forEach((c,i)=>{
-      if(!c.inside&&!walkTo(c,{x:STALL.x+(i%3-1)*25,y:STALL.y-20},170,dt))return;
+      if(!c.inside&&!walkTo(c,{x:STALL.x-18,y:MARKET.y+70},170,dt))return;
       c.inside=(c.inside||0)+dt;
       if(!(S.stock[c.good]>0&&ready(c.good)))c.good=pick_();
       if(c.inside>1.4&&S.stock[c.good]>0)sale(c);
@@ -551,12 +551,17 @@ function market(dt){
 }
 // ---------- Avcılar: kulübeden yönlendirilir; seçilmezse rastgele gider ----------
 const carryOf=l=>20+5*(l-MINLV)+3*Math.max(0,S.lv.kulube-1);
-const JOBNAME={auto:'🎲 Rastgele',wolf:'🐺 Kurt',fish:'🐟 Balık',bear:'🐻 Ayı',east:'🐯 Doğu'};
+const JOBNAME={auto:'⚖️ Otomatik',wolf:'🐺 Kurt',fish:'🐟 Balık',bear:'🐻 Ayı',east:'🐯 Yaban'};
 const JOBGOOD={wolf:'meat',fish:'fish',bear:'bear',east:'wild'};
 const openJobs=()=>openGoods().filter(g=>g!=='fish').map(g=>g==='meat'?'wolf':g==='wild'?'east':g);
 function syncCrew(){
   S.crew.forEach((c,i)=>{if(!hunters.some(h=>h.i===i))hunters.push({i,x:CHIEF.x+rand(-60,60),y:CHIEF.y+rand(40,90),carry:0,cool:0,atk:0,face:1,back:false,walk:0,state:0,t:0,job:null})});
   hunters=hunters.filter(h=>h.i<S.crew.length);
+}
+// elde en az olan et (yolda olan avcılar da sayılır)
+function neediest(me,jobs){
+  const have=j=>S.stock[JOBGOOD[j]]+hunters.reduce((a,h)=>a+(h!==me&&h.job===j?carryOf(S.crew[h.i].lv):0),0);
+  return jobs.slice().sort((a,b)=>have(a)-have(b))[0];
 }
 function workers(dt){
   syncCrew();
@@ -565,7 +570,7 @@ function workers(dt){
     const c=S.crew[h.i],lv=c.lv,speed=165+20*lv;
     h.cool-=dt;h.atk=Math.max(0,h.atk-dt);
     const want=c.job!=='auto'&&jobs.includes(c.job)?c.job:null;
-    if(!h.carry&&(!h.job||(want&&h.job!==want)))h.job=want||jobs[Math.random()*jobs.length|0];
+    if(!h.carry&&(!h.job||(want&&h.job!==want)))h.job=want||neediest(h,jobs);
     if(!h.job)continue;
     const good=JOBGOOD[h.job];
     if(h.carry>=carryOf(lv))h.state=1;
@@ -578,11 +583,11 @@ function workers(dt){
       const w=prey.find(w=>!taken.has(w))||prey[0];
       const d=drops.find(d=>d.k===good&&!taken.has(d)&&dist(d,h)<220);
       if(d){taken.add(d);if(walkTo(h,d,speed,dt)||dist(h,d)<50){drops.splice(drops.indexOf(d),1);h.carry++}}
-      else if(w){taken.add(w);if(dist(h,w)>100)walkTo(h,w,speed,dt);else if(h.cool<=0){h.cool=Math.max(.4,1-.08*lv);h.atk=.22;w.hp-=.7+.3*lv;w.hit=.15;if(w.hp<=0&&wolves.includes(w))kill(w)}}
+      else if(w){taken.add(w);if(dist(h,w)>100)walkTo(h,w,speed,dt);else if(h.cool<=0){h.cool=Math.max(.4,1-.08*lv);h.atk=.22;w.hp-=.7+.3*lv;w.hit=.15;if(w.hp<=0&&wolves.includes(w))kill(w,true)}}
       else walkTo(h,f==='east'?{x:FOREST.east.x-600,y:FOREST.east.y+(h.i%6-2.5)*80}:f==='ayi'?{x:FOREST.ayi.x+(h.i%6-2.5)*70,y:FOREST.ayi.y+300}:{x:GATES.s.x+(h.i%6-2.5)*60,y:GATES.s.y+200},speed,dt);
     }else{
       const spot=SPOTS[h.i%SPOTS.length];
-      if(walkTo(h,spot,speed,dt)||dist(h,spot)<20){h.t+=dt*(1+.25*(lv-1));h.atk=.11+Math.sin(T*3+h.i)*.05;if(h.t>1.4){h.t=0;h.carry++;addRaw('oil');gain(1)}}
+      if(walkTo(h,spot,speed,dt)||dist(h,spot)<20){h.t+=dt*(1+.25*(lv-1));h.atk=.11+Math.sin(T*3+h.i)*.05;if(h.t>1.4){h.t=0;h.carry++;addRaw('oil')}}
     }
   }
 }
@@ -826,11 +831,19 @@ function menu_(){
     el('h3','Tezgâhtar '+S.clerks+'/'+maxClerk(),box);
     if(S.clerks<maxClerk()){const c=clerkPrice();btn('+ Tezgâhtar — 🪙 '+c,box,S.money<c,()=>{buy(c);S.clerks++;done()})}
     el('h3','Avcılar '+S.crew.length+'/'+maxCrew(),box);
-    const jobs=['auto',...openJobs()];
+    const jobs=openJobs();
+    if(jobs.length>1){
+      el('h3','Kim nereye gitsin?',box);
+      for(const j of jobs){
+        const row=el('div','',box,'row'),n=S.crew.filter(h=>h.job===j).length,free=S.crew.find(h=>!jobs.includes(h.job));
+        el('span',JOBNAME[j]+': '+n+' avcı · 📦 '+S.stock[JOBGOOD[j]],row);
+        btn('−',row,!n,()=>{S.crew.find(h=>h.job===j).job='auto';done()},'alt');
+        btn('+',row,!free,()=>{free.job=j;done()},'alt');
+      }
+      el('p',JOBNAME.auto+': '+S.crew.filter(h=>!jobs.includes(h.job)).length+' avcı, elde en az olan ete gider.',box);
+    }
     S.crew.forEach((h,i)=>{
       const row=el('div','',box,'row');el('span',(i+1)+'. Sv.'+h.lv+' · 🎒'+carryOf(h.lv),row);
-      const job=jobs.includes(h.job)?h.job:'auto';
-      btn(JOBNAME[job],row,jobs.length<3,()=>{h.job=jobs[(jobs.indexOf(job)+1)%jobs.length];done()},'alt');
       const c=levelPrice(h.lv);btn(h.lv>=MAXLEVEL?'En üst':'⬆ 🪙'+c,row,h.lv>=MAXLEVEL||S.money<c,()=>{buy(c);h.lv++;S.ups++;done()});
       btn(fireAsk===i?'Emin?':'✕',row,false,()=>{if(fireAsk!==i){fireAsk=i;menu_();return}fireAsk=null;S.crew.splice(i,1);hunters=[];done()},'alt');
     });
@@ -878,7 +891,7 @@ function offline(){
 }
 const soundText=()=>$('sound').textContent=muted?'🔇 Ses kapalı':'🔊 Ses açık';
 $('sound').onclick=()=>{muted=!muted;sesAc();try{localStorage.setItem('snowwar.ses',muted?'0':'1')}catch(e){}soundText()};soundText();
-const NEWSKEY='snowwar.yenilik30';
+const NEWSKEY='snowwar.yenilik31';
 let seen=null;try{seen=localStorage.getItem(NEWSKEY)}catch(e){}
 function showNews(){paused=true;$('menu').classList.remove('on');$('news').classList.add('on')}
 $('newsOk').onclick=()=>{$('news').classList.remove('on');paused=false;try{localStorage.setItem(NEWSKEY,'1')}catch(e){}};
@@ -891,7 +904,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
 addEventListener('pagehide',save);
 
 // Yeni sürüm yayınlanınca oyun kendisi haber verir (telefonda eski sayfa kalmasın)
-const SURUM=30;let yeni=0;
+const SURUM=31;let yeni=0;
 function surumBak(){
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.v>SURUM){yeni=j.v;$('update').hidden=false}}).catch(()=>{});
 }
