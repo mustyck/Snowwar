@@ -8,7 +8,7 @@ const SKY=[.73,.84,.91];
 
 const VS=`attribute vec3 p,n;uniform mat4 vp,m;varying vec3 vn,vw;
 void main(){vec4 w=m*vec4(p,1.);vw=w.xyz;vec3 a=m[0].xyz,b=m[1].xyz,d=m[2].xyz;vn=mat3(a/dot(a,a),b/dot(b,b),d/dot(d,d))*n;gl_Position=vp*w;}`;
-const FS=`precision mediump float;varying vec3 vn,vw;uniform vec3 c,sky,ring;uniform vec2 mid;uniform vec4 rc[12];uniform float alpha,glow;
+const FS=`precision mediump float;varying vec3 vn,vw;uniform vec3 c,sky,ring;uniform vec2 mid;uniform vec4 rc[14];uniform float alpha,glow;
 float far(vec4 r){return length(max(abs(vw.xz-r.xy)-r.zw,0.));}
 void main(){vec3 n=normalize(vn);
  float sun=max(dot(n,normalize(vec3(-.45,.8,.4))),0.),h=n.y*.5+.5;
@@ -16,7 +16,7 @@ void main(){vec3 n=normalize(vn);
  col=mix(col,c,glow);
  float f=smoothstep(14.,30.,distance(vw.xz,mid))*.55;
  if(ring.z>0.)f=max(f,smoothstep(ring.z*.78,ring.z+.8,distance(vw.xz,ring.xy)));
- if(ring.z<=0.){float d=1000.;for(int i=0;i<12;i++)d=min(d,far(rc[i]));f=max(f,smoothstep(.3,2.8,d));}
+ if(ring.z<=0.){float d=1000.;for(int i=0;i<14;i++)d=min(d,far(rc[i]));f=max(f,smoothstep(.3,2.8,d));}
  gl_FragColor=vec4(mix(col,sky,f),alpha);}`;
 const prog=gl.createProgram();
 for(const [t,s] of [[gl.VERTEX_SHADER,VS],[gl.FRAGMENT_SHADER,FS]]){const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);
@@ -126,6 +126,21 @@ function wolfModel(o,moving){
   pop();
   push();move3(0,.98,-.7);rx(-2.1+s*.15);cone(F[0],0,0,0,.2,.8);pop();
   pop();
+}
+function deerModel(o,moving){
+  const body='#a8693a',light='#f1e3cc',dark='#5a3a24',s=moving?Math.sin(o.walk):0;
+  blob(.8);push();
+  for(const [x,z,k] of [[-.24,.45,1],[.24,.45,-1],[-.24,-.45,-1],[.24,-.45,1]]){push();move3(x,.95,z);rx(k*s*.4);limb(body,.9,.1);ball(dark,0,-.94,.03,.09,.07,.11);pop()}
+  move3(0,Math.abs(Math.cos(o.walk))*(moving?.1:0),0);
+  ball(body,0,1.15,-.05,.36,.36,.72);ball(light,0,1.2,-.72,.22,.24,.12);
+  push();move3(0,1.25,.48);rx(.5);ball(body,0,.36,0,.17,.48,.2);pop();
+  push();move3(0,1.93,.87);
+  ball(body,0,0,0,.21,.21,.25);ball(light,0,-.07,.22,.11,.1,.18);ball(dark,0,-.04,.4,.06);
+  for(const k of [-1,1]){ball('#241a14',k*.15,.05,.16,.045);
+    push();move3(k*.22,.12,-.08);rz(-k*.9);cone(body,0,0,0,.08,.26);pop();
+    push();move3(k*.11,.16,-.02);rz(-k*.45);cyl('#d9c7a3',0,0,0,.04,.62);
+    for(const [h,a] of [[.22,.9],[.44,.75]]){push();move3(0,h,0);rz(-k*a);cyl('#d9c7a3',0,0,0,.032,.3);pop()}pop()}
+  pop();pop();
 }
 function ursus(o,moving){
   const s=moving?Math.sin(o.walk*.6):0;
@@ -420,7 +435,8 @@ function draw(){
     if(fishStory())list.push(mk(dockOpen()?SHORE-60:WESTEND-60,F.y-F.b,4350,5450),dockOpen()?mk(DOCK.x0-150,F.y-F.b,SHORE,F.y+F.b):mk(4350,F.y-F.b,4350,F.y-F.b),mk(4350,F.y-F.b,4550,4250));
     if(northOpen())list.push(mk(SHORE,FOREST.ayi.y-FOREST.ayi.b-100,right,3350),mk(5450,3200,right,4250));
     if(eastOpen())list.push(mk(5650,E.y-E.b-80,E.x+E.a+80,E.y+E.b+80));
-    const data=new Float32Array(48);for(let i=0;i<12;i++){const r=list[i];data.set(r?[r.x*U,r.y*U,r.a*U,r.b*U]:[-999,-999,0,0],i*4)}
+    if(deerOpen()){const G=FOREST.geyik;list.push(mk(6100,G.y-G.b-80,G.x+G.a+80,G.y+G.b+80))}
+    const data=new Float32Array(56);for(let i=0;i<14;i++){const r=list[i];data.set(r?[r.x*U,r.y*U,r.a*U,r.b*U]:[-999,-999,0,0],i*4)}
     gl.uniform4fv(LOC.rc,data); }
   // zemin, göl, yollar
   box('#dcebf3',(SHORE+W+600)/2,H/2,W+600-SHORE,H+1200,-.6,1.1);
@@ -434,6 +450,7 @@ function draw(){
     box('#c4ced8',5000,(GATES.s.y+FIRE.y)/2,120,FIRE.y-GATES.s.y,-.012);
     box('#c4ced8',GATES.e.x+350,4700,700,120,-.012);
     villageDraw();
+    if(deerOpen())box('#c4ced8',5800,6300,1600,115,-.0115); // geyik ormanına giden yol
     if(quarryOpen()){const g=GATES.m,x=g.x+350; // maden kapısından dağa giden yol
       box('#c4ced8',(5000+x)/2,g.y,x-5000,110,-.011);box('#c4ced8',x,(2700+g.y)/2,110,g.y-2700+110,-.01)}
     if(dockOpen()){ // iskele ve kayıklar
@@ -473,18 +490,18 @@ function draw(){
     const s=STALL,half=stallHalf();
     at(s.x,s.y,0,()=>{stallModel(half,'#b3424a');const cols=Math.floor(half*2*U/.6);let k=0;
       for(const g of openGoods().filter(g=>g!=='fish')){const n=Math.min(cols,ready(g)?S.stock[g]:S.setup[g]),item=meatModel;
-        for(let i=0;i<n;i++){push();move3(-half*U+.35+(i%cols)*.6,1.38,k*.27-.3);if(g==='bear'||g==='wild')scl(1.25);item(0,0,0);pop()}k++}});
+        for(let i=0;i<n;i++){push();move3(-half*U+.35+(i%cols)*.6,1.38,k*.27-.3);if(g!=='meat')scl(1.25);item(0,0,0);pop()}k++}});
     for(let i=0;i<S.clerks;i++)person({x:s.x+(i-(S.clerks-1)/2)*80,y:s.y-60},'kasiyer');
     if(stallOpen()&&!S.clerks){const p=sellSpot();gl.depthMask(false);at(p.x,p.y,0,()=>cyl(manning()?'#3fa866':'#e8702a',0,.02,0,1.1,.03));gl.depthMask(true)}
   }
   for(const d of drops)if(near(d.x,d.y)){const j=d.t<.35?Math.sin(d.t/.35*Math.PI)*.6:0;at(d.x,d.y,d.x,()=>{blob(.3);meatModel(0,.2+j,0)})}
   // canlılar
-  for(const w of wolves){const go=heading(w);if(!near(w.x,w.y))continue;flash=w.hit>0;at(w.x,w.y,w.ang,()=>{if(w.type==='ayi'){scl(.9);ursus(w,go)}else if(w.type==='kaplan'||w.type==='aslan')bigCat(w,go);else wolfModel(w,go)});flash=false}
+  for(const w of wolves){const go=heading(w);if(!near(w.x,w.y))continue;flash=w.hit>0;at(w.x,w.y,w.ang,()=>{if(w.type==='ayi'){scl(.9);ursus(w,go)}else if(w.type==='kaplan'||w.type==='aslan')bigCat(w,go);else if(w.type==='geyik')deerModel(w,go);else wolfModel(w,go)});flash=false}
   for(const c of customers){if(c.inside&&c.state!==2)continue;const go=heading(c,c.state===2?undefined:Math.PI);if(near(c.x,c.y))at(c.x,c.y,c.ang,()=>personModel(c,c.kind,go))}
   for(const h of hunters){
     const fisher=h.job==='fish',go=heading(h,fisher&&h.t>0?-Math.PI/2:undefined);
     if(!near(h.x,h.y))continue;
-    const col=fisher?['#1f8a94','#4fb8c0']:h.job==='bear'?['#7a3d8a','#a866b8']:['#2f6fb0','#5a96cf'];
+    const col=fisher?['#1f8a94','#4fb8c0']:h.job==='bear'?['#7a3d8a','#a866b8']:h.job==='deer'?['#8a6a2a','#b8934a']:['#2f6fb0','#5a96cf'];
     at(h.x,h.y,h.ang,()=>hunterModel(h,col[0],col[1],go,h.atk/.22));
     stackDraw(h,h.carry,-.66,fisher?fishModel:meatModel)}
   for(const c of cutters){
@@ -500,7 +517,7 @@ function draw(){
     heading(hero,foe?Math.atan2(foe.x-hero.x,foe.y-hero.y):undefined);
     if(foe)hero.ang=Math.atan2(foe.x-hero.x,foe.y-hero.y);
     flash=hero.hurt>0;at(hero.x,hero.y,hero.ang,()=>hunterModel(hero,'#e8641e','#f28a3c',movingNow,hero.atk/.22));flash=false;
-    stackDraw(hero,S.meat+S.bear+S.wild,-.66,meatModel);stackDraw(hero,S.fish,-1.1,fishModel)}
+    stackDraw(hero,S.meat+S.bear+S.deer+S.wild,-.66,meatModel);stackDraw(hero,S.fish,-1.1,fishModel)}
   for(const f of flies){const t=f.t,x=f.a.x+(f.b.x-f.a.x)*t,y=f.a.y+(f.b.y-f.a.y)*t;
     if(f.arrow)at(x,y,Math.atan2(f.b.x-f.a.x,f.b.y-f.a.y),()=>{cube('#5b3a26',0,3.4*(1-t)+.8*t,0,.07,.07,.9);cube('#dfe6ee',0,3.4*(1-t)+.8*t,.5,.16,.1,.2)});
     else if(f.k==='stone')shape('rock','#9daab6',x*U,1.2+Math.sin(t*Math.PI)*1.6,y*U,.22,.2,.22);
@@ -534,7 +551,7 @@ function draw(){
     }
   }
   if(hero.fishing>0){const p=proj(hero.x,hero.y,3.2);ctx.fillStyle='#1b2a44';ctx.fillRect(p.x-23,p.y-4,46,7);ctx.fillStyle='#38bdf8';ctx.fillRect(p.x-22,p.y-3,44*hero.fishing/1.2,5)}
-  for(const w of wolves)if(w.hp<w.max&&near(w.x,w.y)){const p=proj(w.x,w.y,w.type==='ayi'?2.9:w.type==='kaplan'||w.type==='aslan'?2.6:2.1);ctx.fillStyle='#1b2a44';ctx.fillRect(p.x-23,p.y-4,46,7);ctx.fillStyle='#e5484d';ctx.fillRect(p.x-22,p.y-3,44*Math.max(0,w.hp)/w.max,5)}
+  for(const w of wolves)if(w.hp<w.max&&near(w.x,w.y)){const p=proj(w.x,w.y,w.type==='ayi'?2.9:w.type==='kaplan'||w.type==='aslan'||w.type==='geyik'?2.6:2.1);ctx.fillStyle='#1b2a44';ctx.fillRect(p.x-23,p.y-4,46,7);ctx.fillStyle='#e5484d';ctx.fillRect(p.x-22,p.y-3,44*Math.max(0,w.hp)/w.max,5)}
   for(const c of customers)if(c.state!==2&&c.front&&close(c))badge(c.x,c.y,3,INFO[c.good].icon+'×'+c.want);
   for(const t of texts)badge(t.x,t.y,3.2+(1.6-t.life),t.t);
   const goal=goalPoint();
