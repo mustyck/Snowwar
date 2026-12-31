@@ -386,6 +386,17 @@ function cartModel(k,full,go){ // at arabası
   blob(1);cube('#8a5a36',0,.65,0,1,.25,1.5);for(const x of [-.55,.55])for(const z of [-.45,.45]){push();move3(x,.35,z);rz(1.5708);cyl('#3b2b22',0,-.07,0,.35,.14);pop()}
   if(full)for(let i=0;i<6;i++){const x=(i%2)*.44-.22,z=Math.floor(i/2)*.42-.42;if(k==='fish'){push();move3(x,.95,z);scl(.8);fishModel(0,0,0);pop()}else shape('rock','#9daab6',x,.95,z,.26,.22,.26)}
 }
+function caravanAt(){ // kervan yoldan gider: ticaret binası → doğu kapısı → uzaklar, sonra döner
+  if(!S.car)return null;
+  const p=1-S.car.t/S.car.all,k=p<.5?p*2:(1-p)*2;if(k>=.5)return null;
+  const g=GATES.e,pts=[{x:TRADE.x,y:TRADE.y+170},{x:TRADE.x,y:4890},{x:5420,y:4890},{x:5420,y:g.y},{x:g.x,y:g.y},{x:7600,y:g.y}];
+  const len=pts.slice(1).map((q,i)=>dist(pts[i],q)),total=len.reduce((a,v)=>a+v,0);
+  const carts_=[0,230].map(o=>{let d=Math.max(0,k*2*total-o),i=0;while(i<len.length-1&&d>len[i])d-=len[i++];
+    const a=pts[i],b=pts[i+1],f=Math.min(1,d/(len[i]||1));
+    return {x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f,ang:Math.atan2(b.x-a.x,b.y-a.y)+(p<.5?0:Math.PI)}});
+  return {carts:carts_};
+}
+const builderPos=()=>({x:ISCI.x-150,y:ISCI.y+130});
 function marketModel(){ // büyük market: çarşı binası, ortada kapı
   const big=S.clerks>=4,sh=shopBuilt();scl(1.25);blob(3);
   cube('#e6d3ad',0,1.1,-.2,3.4,2.2,1.8);for(const x of [-1.7,-.6,.6,1.7])cube('#6d4632',x,1.1,.72,.12,2.2,.06);
@@ -447,9 +458,11 @@ function villageDraw(){
   for(const r of VR)box('#dde6ee',r.x,r.y,r.a*2,r.b*2,-.04);
   box('#c4ced8',5000,(GATES.n.y+GATES.s.y)/2,120,GATES.s.y-GATES.n.y,-.015);box('#c4ced8',(GATES.w.x+GATES.e.x)/2,4700,GATES.e.x-GATES.w.x,110,-.014);
   wallDraw();
+  const car=caravanAt();
+  const movers=[hero,...hunters,...cutters,...fixers,...miners,...fishers,...Object.values(carts),...customers,...(car?car.carts:[]),...(fishStory()&&!S.brought?[friend]:[])];
   for(const k of usable().length?usable():['s']){const g=GATES[k];
     if(!near(g.x,g.y))continue;
-    const someone=usable().includes(k)&&[hero,...hunters].some(o=>dist(o,g)<170);
+    const someone=usable().includes(k)&&movers.some(o=>dist(o,g)<170);
     gateOpen[k]=(gateOpen[k]||0)+((someone?1:0)-(gateOpen[k]||0))*.2;
     at(g.x,g.y,k==='w'||k==='e'||k==='m'?Math.PI/2:0,()=>gate(gateOpen[k]));
   }
@@ -538,6 +551,7 @@ function draw(){
   { // tek muhtar: girişte bekler, sonra kuyunun yanına yürür
     const c=chiefPos,go=heading(c,S.phase<2?0:undefined);if(near(c.x,c.y))at(c.x,c.y,c.ang,()=>personModel(c,'muhtar',go))}
   if(dockOpen()&&near(FISHERMAN.x,FISHERMAN.y))person(FISHERMAN,'dede-yesil');
+  if(S.phase>=2&&S.lv.isci&&near(ISCI.x,ISCI.y)){const b=builderPos();person(b,'dede-kahve');at(b.x,b.y,0,()=>ball('#fbbf24',0,2.75,0,.5,.26,.48))}
   // kayıp köylü
   if(fishStory()&&!S.brought){const go=heading(friend,0);if(near(friend.x,friend.y))at(friend.x,friend.y,friend.ang,()=>personModel(friend,'dede-kahve',go))}
   // tek tezgâh: açılan her ürünle büyür
@@ -559,20 +573,14 @@ function draw(){
     const col=fisher?['#1f8a94','#4fb8c0']:h.job==='bear'?['#7a3d8a','#a866b8']:h.job==='deer'?['#8a6a2a','#b8934a']:h.job==='mamut'?['#4a5568','#8494ab']:['#2f6fb0','#5a96cf'];
     at(h.x,h.y,h.ang,()=>hunterModel(h,col[0],col[1],go,h.atk/.22));
     stackDraw(h,h.carry,-.66,fisher?fishModel:meatModel)}
-  for(const h of fixers){const go=heading(h);if(!near(h.x,h.y))continue;
+  for(const h of fixers){const go=heading(h);if(S.work[h.i]==null||!near(h.x,h.y))continue;
     at(h.x,h.y,h.ang,()=>{hunterModel(h,'#b5651d','#e09a4f',go,0);ball('#fbbf24',0,2.62,0,.46,.24,.44)});
-    stackDraw(h,Math.ceil(h.carry/5),-.66,(x,y,z)=>cube('#8a5a36',x,y,z,.7,.18,.2))}
-  if(S.car){ // kervan doğu yolundan gider, döner
-    const p=1-S.car.t/S.car.all,k=p<.5?p*2:(1-p)*2,pts=[{x:TRADE.x,y:TRADE.y+170},{x:TRADE.x,y:4700},{x:7600,y:4700}];
-    const l1=dist(pts[0],pts[1]),l2=dist(pts[1],pts[2]);let d=Math.min(1,k*2)*(l1+l2);
-    const [a,b,L]=d<l1?[pts[0],pts[1],l1]:[pts[1],pts[2],l2];if(d>=l1)d-=l1;
-    const x=a.x+(b.x-a.x)*d/(L||1),y=a.y+(b.y-a.y)*d/(L||1),ang=Math.atan2(b.x-a.x,b.y-a.y)+(p<.5?0:Math.PI);
-    if(k<.5&&near(x,y))for(const o of [0,-230])at(x+Math.sin(ang)*o,y+Math.cos(ang)*o,ang,()=>cartModel('fish',true,true));
-  }
+    stackDraw(h,Math.ceil(h.carry/5),-.66,(x,y,z)=>h.res==='stone'?shape('rock','#9daab6',x,y,z,.3,.22,.3):cube('#8a5a36',x,y,z,.7,.18,.2))}
+  const car=caravanAt();if(car)for(const c of car.carts)if(near(c.x,c.y))at(c.x,c.y,c.ang,()=>cartModel('fish',true,true));
   for(const c of cutters){
     const go=heading(c,c.t>0&&c.state===0?Math.PI:undefined);if(!near(c.x,c.y))continue;
     at(c.x,c.y,c.ang,()=>hunterModel(c,'#3d7a4a','#62a56f',go,c.atk/.22));
-    stackDraw(c,Math.ceil(c.carry/5),-.66,(x,y,z)=>cube('#8a5a36',x,y,z,.7,.18,.2))}
+    stackDraw(c,Math.ceil(c.carry/10),-.66,(x,y,z)=>cube('#8a5a36',x,y,z,.7,.18,.2))}
   for(const m of miners){
     const go=heading(m,m.t>0&&m.state===0?Math.PI:undefined);if(!near(m.x,m.y))continue;
     at(m.x,m.y,m.ang,()=>{hunterModel(m,'#8a7a2f','#d4b93a',go,m.atk/.22);ball('#fbbf24',0,2.62,0,.46,.24,.44);ball('#fff7c2',0,2.62,.42,.1)});
@@ -604,7 +612,7 @@ function draw(){
     if(close(HALL,600))badge(HALL.x,HALL.y,hallScale()*(S.lv.hall>=10?6.6:S.lv.hall>=9?5.4:S.lv.hall>=5?3.8:2.7),'Belediye Sv.'+S.lv.hall);
     if(hutBuilt()&&close(HUT,600))badge(HUT.x,HUT.y,4.4,'Avcı kulübesi Sv.'+S.lv.kulube);
     if(S.lv.oduncu&&close(ODUNCU,600))badge(ODUNCU.x,ODUNCU.y,3.6,'Oduncu'+(S.lumber?' 🪵 '+S.lumber:''));
-    if(S.lv.isci&&close(ISCI,600))badge(ISCI.x,ISCI.y,3.6,'İşçi kulübesi');
+    if(S.lv.isci&&close(ISCI,600)){badge(ISCI.x,ISCI.y,3.6,'İşçi kulübesi');const b=builderPos();badge(b.x,b.y,3.1,'İnşaat ustası')}
     if(S.lv.trade&&close(TRADE,600))badge(TRADE.x,TRADE.y,5,'Ticaret Sv.'+S.lv.trade+(S.car?' · kervan '+Math.ceil(S.car.t)+' sn':''));
     if(dockOpen()&&!S.lv.dock&&!sites().some(t=>t.id==='dock')&&close(PROJ.dock.p,700))badge(PROJ.dock.p.x,PROJ.dock.p.y,2,'Yıkık iskele');
     for(const [id,p] of [['oduncu',ODUNCU],['kulube',HUT],['isci',ISCI]])if(!S.lv[id]&&!sites().some(t=>t.id===id)&&close(p,450))badge(p.x,p.y,2.4,'Yıkık '+PROJ[id].name.toLowerCase());
