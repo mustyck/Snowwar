@@ -426,6 +426,22 @@ function caravanAt(){ // kervan yoldan gider: ticaret binası → doğu kapısı
   return {carts:carts_};
 }
 const builderPos=()=>({x:ISCI.x-150,y:ISCI.y+130});
+function village2Draw(){
+  if(!near(V2.x,V2.y,2200))return;
+  const v=S.v2,bob=k=>({walk:T*7+k});
+  for(let x=V2.x-640;x<=V2.x+640;x+=80)for(const y of [V2.y-600,V2.y+600])if(Math.abs(x-V2.x)>150||y>V2.y)at(x,y,0,fencePost);
+  for(let y=V2.y-520;y<=V2.y+520;y+=80)for(const x of [V2.x-640,V2.x+640])at(x,y,0,fencePost);
+  at(V2.x,V2.y-600,0,()=>gate(1));
+  V2HOUSES.forEach((p,i)=>at(p.x,p.y,0,()=>{if(i<v.house){scl(1.3);houseModel(i+1)}else if(i<2)ruin();else tent()}));
+  if(v.stall){at(V2STALL.x,V2STALL.y,0,()=>stallModel(170,'#2f8f83'));person({x:V2STALL.x,y:V2STALL.y-60},'kasiyer');
+    for(let i=0;i<1+v.house;i++)person({x:V2STALL.x-140+i*75,y:V2STALL.y+120},['kadin-mor','dede-kahve','kadin-yesil','dede-yesil'][i%4])}
+  if(v.hut)at(V2HUT.x,V2HUT.y,0,()=>{scl(1.1);houseModel(2)});
+  if(v.cutters)at(V2WOOD.x,V2WOOD.y,0,()=>{blob(1);woodModel();scl(1.4);woodModel()});
+  for(let i=0;i<v.hunters+v.cutters;i++){const h=i<v.hunters,base=h?V2HUT:V2WOOD,a=T*.5+i*1.9,x=base.x+(h?190:-190)+Math.cos(a)*130,y=base.y+Math.sin(a)*160;
+    at(x,y,Math.atan2(-Math.sin(a),Math.cos(a)*1.2),()=>hunterModel(bob(i),h?'#2f6fb0':'#3d7a4a',h?'#5a96cf':'#62a56f',true,0))}
+  at(V2.x+260,V2.y,0,wellModel);
+  person(V2CHIEF,'muhtar');
+}
 function marketModel(){ // büyük market: çarşı binası, ortada kapı
   const big=S.clerks>=4,sh=shopBuilt();scl(1.25);blob(3);
   cube('#e6d3ad',0,1.1,-.2,3.4,2.2,1.8);for(const x of [-1.7,-.6,.6,1.7])cube('#6d4632',x,1.1,.72,.12,2.2,.06);
@@ -494,7 +510,7 @@ function villageDraw(){
   box('#c4ced8',5000,(GATES.n.y+GATES.s.y)/2,120,GATES.s.y-GATES.n.y,-.015);box('#c4ced8',(GATES.w.x+GATES.e.x)/2,4700,GATES.e.x-GATES.w.x,110,-.014);
   wallDraw();
   const car=caravanAt();
-  const movers=[hero,...hunters,...cutters,...fixers,...miners,...fishers,...Object.values(carts),...customers,...(car?car.carts:[]),...(fishStory()&&!S.brought?[friend]:[])];
+  const movers=[hero,...hunters,...cutters,...fixers,...miners,...fishers,...Object.values(carts),...customers,...(car?car.carts:[]),...(fishStory()&&!S.brought?[friend]:[]),...(escortOn()?[convoyPos()]:[])];
   for(const k of usable().length?usable():['s']){const g=GATES[k];
     if(!near(g.x,g.y))continue;
     const someone=usable().includes(k)&&movers.some(o=>dist(o,g)<170);
@@ -549,6 +565,10 @@ function draw(){
     if(near(mx,RIVER.by))at(mx,RIVER.by,0,()=>{const L=(w+60)*U;cube('#a8794e',0,.06,0,L,.08,1.7);for(let x=-L/2+.25;x<L/2;x+=.45)cube('#8a5a36',x,.105,0,.04,.02,1.7);
       for(const z of [-.85,.85]){cube('#6d4632',0,.55,z,L,.1,.1);for(let x=-L/2;x<=L/2+.01;x+=L/4)cube('#6d4632',x,.3,z,.12,.6,.12)}});
   }
+  if(escortOn()||S.vil2){ // güney yolu ve 2. köy
+    box('#c4ced8',5000,(FIRE.y+V2.y-600)/2,130,V2.y-600-FIRE.y,-.0118);
+    box('#dde6ee',V2.x,V2.y,1300,1200,-.035);box('#c4ced8',V2.x,V2.y-250,120,700,-.011);village2Draw()}
+  if(escortOn()){const c=convoyPos();if(near(c.x,c.y))for(const o of [0,-220]){const p=routeAt(Math.max(0,S.conv+o));at(p.x,p.y,p.ang,()=>cartModel('fish',true,dist(hero,c)<420))}}
   for(const k in S.roads){const [i,j]=k.split(',').map(Number),x=(i+.5)*TILE,y=(j+.5)*TILE;
     if(near(x,y)){box('#b9a98f',x,y,TILE-4,TILE-4,-.008);box('#d5c8ae',x-30,y-28,46,40,-.006);box('#d5c8ae',x+26,y+24,50,44,-.006)}}
   if(S.phase>0){
@@ -646,6 +666,8 @@ function draw(){
   const close=(p,d)=>dist(p,hero)<(d||450);
   if(S.phase===1&&S.keeper>0&&close(KEEPER,700)){mark(KEEPER.x,KEEPER.y,S.keeper===1?'!':'?','#e8702a');badge(KEEPER.x,KEEPER.y,.1,'Muhtar')}
   if(S.phase>=2){
+    if(S.vil2&&close(V2CHIEF,700))badge(V2CHIEF.x,V2CHIEF.y,3.1,'2. Köy muhtarı'+(S.v2.till?' 🪙'+S.v2.till:''));
+    if(escortOn()&&close(convoyPos(),800)){const c=convoyPos();badge(c.x,c.y,3,'✉️ Kervan')}
     if(close(chiefPos,600)){badge(chiefPos.x,chiefPos.y,3.1,'Muhtar');const q=task();if(q.talk&&!S.talked[q.talk])mark(chiefPos.x+60,chiefPos.y,'!','#e8702a')}
     if(fishStory()&&!S.friend&&close(friend,700))mark(friend.x,friend.y,'!','#3a78a8');
     if(reached('harbor')&&close(FHUT,600)){badge(FHUT.x,FHUT.y,4,'Balıkçı kulübesi');badge(FISHERMAN.x,FISHERMAN.y,3,'Balıkhane şefi');if(!S.talked.fisherman||!S.talked.owner&&S.fishers)mark(FISHERMAN.x+60,FISHERMAN.y,'!','#e8702a')}
